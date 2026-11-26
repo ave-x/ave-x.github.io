@@ -23,8 +23,8 @@ content/
   pages/about.md    long-form page copy
   work.json         projects shown on /projects/ and the home page
 theme/              HTML layout ({{ TOKEN }} substitution, no logic)
-static/             CSS, JS, icons — copied verbatim to site/
-media/plates/       photographs, intentionally unpublished for now
+static/             CSS, JS, icons, per-page backdrops — copied verbatim to site/
+media/plates/       older plates, parked and not published
 tools/
   shot.py           WebKitGTK screenshot helper (design review only)
   shot-prep.js      forces reveal animations on before a capture
@@ -105,8 +105,13 @@ before building so canonical links, RSS and sitemap follow.
 - Type: **Newsreader** (display and prose) and **IBM Plex Mono** (labels, meta,
   code). Loaded from Google Fonts; both have local fallbacks. Self-host the
   woff2 files if you want zero third-party requests.
-- Palette: `#0a0b0a` ground, `#e5b06a` sodium lamp, `#93aec7` dusk, `#ece7db`
-  warm ink. Type carries the design; there are no photographs in the layout.
+- Palette: `#0b0a09` warm ground, `#e5b06a` sodium lamp, `#93aec7` dusk,
+  `#ece7db` warm ink. Type carries the design.
+- Each page has one very low-opacity backdrop image (`static/assets/bg/`),
+  fixed, blurred 2px, behind a left-to-right scrim, at 0.24–0.38 opacity. The
+  home page uses the sepia plate; projects uses the night city; writing and
+  contact use the dusk mountains; about/tags use the misty peaks; cheatsheets
+  uses the night sky; 404 uses the moonlit silhouette.
 - The grain is one inline SVG `feTurbulence` layer, not an image dependency.
 - Motion is limited to a 0.75s reveal and a 1px reading-progress bar; both are
   disabled under `prefers-reduced-motion`.
@@ -116,8 +121,12 @@ before building so canonical links, RSS and sitemap follow.
 
 ## Things to review before publishing
 
-- Photographs are parked in `media/plates/` and deliberately not published.
-  Nothing in the site references them yet; placement and crops are still open.
+- The backdrops in `static/assets/bg/` are wallhaven wallpapers. Check each
+  wallpaper's licence before publishing; swap the files (same names) if you
+  want your own images instead.
+- The projects page lists every public repository under the cards. The MCP
+  server and methodology projects have no public repo yet — add `link` in
+  `content/work.json` when they do.
 - The four posts are starter essays written in the first person from your CV.
   Read them as drafts: they are opinions and methodology, no fabricated
   disclosures or results, but they should sound like you before they go live.

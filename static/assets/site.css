@@ -10,9 +10,9 @@
 :root {
   color-scheme: dark;
 
-  --paper: #0a0b0a;
-  --paper-2: #0c0e0c;
-  --paper-3: #101210;
+  --paper: #0b0a09;
+  --paper-2: #0e0c0a;
+  --paper-3: #12100d;
 
   --ink: #ece7db;
   --ink-2: #cdc7b9;
@@ -79,7 +79,7 @@ body::before {
   pointer-events: none;
   z-index: 0;
   background:
-    radial-gradient(720px 420px at 82% -8%, rgba(229, 176, 106, 0.07), transparent 70%),
+    radial-gradient(760px 460px at 82% -8%, rgba(229, 176, 106, 0.1), transparent 70%),
     radial-gradient(900px 600px at 8% 108%, rgba(147, 174, 199, 0.045), transparent 70%);
 }
 
@@ -1760,7 +1760,7 @@ hr {
   margin-top: 0;
   position: relative;
   z-index: 1;
-  background: linear-gradient(180deg, transparent, rgba(0, 0, 0, 0.25));
+  background: linear-gradient(180deg, transparent, rgba(229, 176, 106, 0.035));
 }
 
 .foot-cta__line {
@@ -2348,4 +2348,151 @@ body.page-about main {
   .nav__link--home {
     display: none;
   }
+}
+
+/* ---------------------------------------------------------- backdrops */
+.backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 0;
+  pointer-events: none;
+  background-size: cover;
+  background-position: center 32%;
+  background-repeat: no-repeat;
+  opacity: 0.2;
+  filter: blur(2px) saturate(0.8) brightness(0.9);
+}
+
+.backdrop::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background:
+    linear-gradient(90deg, rgba(11, 10, 9, 0.9) 0%, rgba(11, 10, 9, 0.55) 36%, rgba(11, 10, 9, 0) 66%),
+    linear-gradient(180deg, var(--paper) 0%, rgba(11, 10, 9, 0.4) 12%, rgba(11, 10, 9, 0.05) 38%, rgba(11, 10, 9, 0.4) 68%, var(--paper) 100%),
+    radial-gradient(150% 100% at 50% 40%, transparent 38%, rgba(11, 10, 9, 0.5) 92%);
+}
+
+body.page-home .backdrop {
+  background-image: url("/assets/bg/home.jpg");
+  background-position: center 44%;
+  opacity: 0.24;
+}
+
+body.page-projects .backdrop {
+  background-image: url("/assets/bg/projects.jpg");
+  background-position: center 76%;
+  opacity: 0.38;
+}
+
+body.page-writing .backdrop,
+body.page-post .backdrop {
+  background-image: url("/assets/bg/writing.jpg");
+  opacity: 0.3;
+}
+
+body.page-tags .backdrop {
+  background-image: url("/assets/bg/tags.jpg");
+  opacity: 0.24;
+}
+
+body.page-cheatsheets .backdrop,
+body.page-sheet .backdrop {
+  background-image: url("/assets/bg/cheatsheets.jpg");
+  opacity: 0.3;
+}
+
+body.page-about .backdrop {
+  background-image: url("/assets/bg/about.jpg");
+  background-position: center 38%;
+  opacity: 0.3;
+}
+
+body.page-contact .backdrop {
+  background-image: url("/assets/bg/contact.jpg");
+  background-position: center 62%;
+  opacity: 0.3;
+}
+
+body.page-404 .backdrop {
+  background-image: url("/assets/bg/404.jpg");
+  opacity: 0.22;
+}
+
+/* wordmark lockup */
+.wm__lock {
+  display: inline-flex;
+  flex-direction: column;
+  line-height: 1;
+}
+
+.wm__name {
+  font-size: 0.82rem;
+  letter-spacing: 0.06em;
+}
+
+.wm__sub {
+  font-size: 0.5rem;
+  letter-spacing: 0.18em;
+  text-transform: uppercase;
+  color: var(--muted);
+  margin-top: 0.3rem;
+  transition: color 0.2s var(--ease);
+}
+
+.wm:hover .wm__sub {
+  color: var(--muted);
+}
+
+/* repositories block on /projects/ */
+.repos {
+  margin-top: clamp(2.5rem, 5vw, 3.5rem);
+  padding-top: 1.5rem;
+  border-top: 1px solid var(--line);
+}
+
+.repos__head {
+  font-family: var(--mono);
+  font-size: 0.6rem;
+  letter-spacing: 0.2em;
+  text-transform: uppercase;
+  color: var(--faint);
+  margin-bottom: 1rem;
+}
+
+.repos__grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(17rem, 1fr));
+  column-gap: 2.5rem;
+}
+
+.repo {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 1rem;
+  padding: 0.6rem 0;
+  border-bottom: 1px solid var(--line);
+  text-decoration: none;
+  color: var(--ink-2);
+  transition: color 0.2s var(--ease), border-color 0.2s var(--ease);
+}
+
+.repo:hover {
+  color: var(--amber);
+  border-bottom-color: rgba(229, 176, 106, 0.35);
+}
+
+.repo__name {
+  font-family: var(--mono);
+  font-size: 0.78rem;
+  letter-spacing: 0.01em;
+}
+
+.repo__tag {
+  font-family: var(--mono);
+  font-size: 0.55rem;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  color: var(--faint);
 }

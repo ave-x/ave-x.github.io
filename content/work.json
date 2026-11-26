@@ -79,5 +79,21 @@
     "link": "https://github.com/ave-x/daymark",
     "linkLabel": "repository",
     "body": "#### The problem\n\nA small application where every layer is visible: schema, auth, state and the pieces a framework usually hides.\n\n#### The build\n\nASP.NET Core 8 with EF Core on SQLite, JWT access and refresh tokens, and a React + TypeScript client that renders a year-long heatmap. No component library and no identity provider — the boring parts are the point.\n\n#### What it taught me\n\nWriting authentication by hand teaches you where token handling goes wrong, which is the same lesson from the other side of a pentest. It also makes you much less forgiving of \"we will add rate limiting later\"."
+  },
+  {
+    "slug": "site",
+    "title": "ave-x.github.io",
+    "meta": "this site · 2026",
+    "order": 6,
+    "featured": false,
+    "summary": "This portfolio: markdown in, static HTML out, a stdlib-only Python build script that fails on a broken internal link. No framework, no analytics, no build service.",
+    "tags": [
+      "web",
+      "tooling",
+      "methodology"
+    ],
+    "link": "https://github.com/ave-x/ave-x.github.io",
+    "linkLabel": "repository",
+    "body": "#### The problem\n\nPortfolios usually become a stack: a generator, a theme, a plugin for every small thing, and a build service that rots. The writing starts to lose to the maintenance.\n\n#### The build\n\nOne Python file, no dependencies. Markdown and front matter become HTML, tags become pages, the sitemap and RSS are generated, and every internal link is checked before the build exits. CSS and JS are hand-written and versioned by a hash.\n\n#### What it taught me\n\nConstraints are a design tool. Without a component library, every repeating pattern has to be justified, and the page ends up with fewer parts and a clearer hierarchy."
   }
 ]

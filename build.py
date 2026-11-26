@@ -641,13 +641,24 @@ def build_home() -> None:
         OUT / "index.html",
         page(
             path="/",
-            title=f"{SITE['handle']} — {SITE['role'].lower()}",
+            title=SITE["sitename"],
             description=SITE["description"],
             main=main,
             active="home",
             body_class="page-home",
         ),
     )
+
+
+REPOS = [
+    ("llm-gateway", "https://github.com/ave-x/llm-gateway", "own"),
+    ("skybridge", "https://github.com/ave-x/skybridge", "own"),
+    ("daymark", "https://github.com/ave-x/daymark", "own"),
+    ("ave-x.github.io", "https://github.com/ave-x/ave-x.github.io", "this site"),
+    ("huntdeck", "https://github.com/ave-x/huntdeck", "fork"),
+    ("shirudo", "https://github.com/ave-x/shirudo", "fork"),
+    ("agent", "https://github.com/ave-x/agent", "fork"),
+]
 
 
 def link_arrow(url: str, label: str) -> str:
@@ -672,15 +683,27 @@ def build_projects() -> None:
                 LINK=link_arrow(item.get("link", ""), item.get("linkLabel", "source")),
             )
         )
-    main = render("projects.html", ROWS="".join(rows), COUNT=str(len(WORK)))
+    repo_links = "".join(
+        f'<a class="repo" href="{esc(url)}" rel="noopener">'
+        f'<span class="repo__name">{esc(name)}</span>'
+        f'<span class="repo__tag">{esc(tag)}</span></a>'
+        for name, url, tag in REPOS
+    )
+    main = render(
+        "projects.html",
+        ROWS="".join(rows),
+        REPOS=repo_links,
+        COUNT=str(len(WORK)),
+    )
     write(
         OUT / "projects" / "index.html",
         page(
             path="/projects/",
-            title=f"Projects — {SITE['handle']}",
+            title=f"Projects — {SITE['sitename']}",
             description="Tools, methodology and firmware: an MCP server for offensive workflows, an LLM gateway, a MAVLink companion computer, a testing methodology and a habit tracker.",
             main=main,
             active="projects",
+            body_class="page-projects",
         ),
     )
 
@@ -716,10 +739,11 @@ def build_writing() -> None:
         OUT / "writing" / "index.html",
         page(
             path="/writing/",
-            title=f"Writing — {SITE['handle']}",
+            title=f"Writing — {SITE['sitename']}",
             description="Notes on offensive testing, detection engineering, AI systems and the hardware in between.",
             main=main,
             active="writing",
+            body_class="page-writing",
         ),
     )
 
@@ -799,7 +823,7 @@ def build_posts() -> None:
             OUT / post.url.strip("/") / "index.html",
             page(
                 path=post.url,
-                title=f"{post.title} — {SITE['handle']}",
+                title=f"{post.title} — {SITE['sitename']}",
                 description=post.dek,
                 main=main,
                 active="writing",
@@ -817,10 +841,11 @@ def build_cheatsheets() -> None:
         OUT / "cheatsheets" / "index.html",
         page(
             path="/cheatsheets/",
-            title=f"Cheatsheets — {SITE['handle']}",
+            title=f"Cheatsheets — {SITE['sitename']}",
             description="Desk references for testing and detection: authorization logging, MCP server review, MAVLink v2 frames.",
             main=main,
             active="cheatsheets",
+            body_class="page-cheatsheets",
         ),
     )
 
@@ -851,7 +876,7 @@ def build_cheatsheets() -> None:
             OUT / sheet.url.strip("/") / "index.html",
             page(
                 path=sheet.url,
-                title=f"{sheet.title} — {SITE['handle']}",
+                title=f"{sheet.title} — {SITE['sitename']}",
                 description=sheet.dek,
                 main=main,
                 active="cheatsheets",
@@ -895,10 +920,11 @@ def build_tags() -> None:
         OUT / "tags" / "index.html",
         page(
             path="/tags/",
-            title=f"Tags — {SITE['handle']}",
+            title=f"Tags — {SITE['sitename']}",
             description="Every tag on the site, sorted into offense, defense and field notes.",
             main=main,
             active="tags",
+            body_class="page-tags",
         ),
     )
 
@@ -970,7 +996,7 @@ def build_tags() -> None:
             OUT / "tags" / tag / "index.html",
             page(
                 path=f"/tags/{tag}/",
-                title=f"{tag_label(tag)} — {SITE['handle']}",
+                title=f"{tag_label(tag)} — {SITE['sitename']}",
                 description=f"Writing and projects tagged {tag_label(tag)}.",
                 main=main,
                 active="tags",
@@ -1026,7 +1052,7 @@ def build_about() -> None:
         OUT / "about" / "index.html",
         page(
             path="/about/",
-            title=f"About — {SITE['handle']}",
+            title=f"About — {SITE['sitename']}",
             description="Abdelrahman Khaled (ave-x) — purple team security engineer: offensive testing across web, API, Active Directory, Android and AI systems, plus detection engineering.",
             main=main,
             active="about",
@@ -1062,7 +1088,7 @@ def build_contact() -> None:
         OUT / "contact" / "index.html",
         page(
             path="/contact/",
-            title=f"Contact — {SITE['handle']}",
+            title=f"Contact — {SITE['sitename']}",
             description="Email, LinkedIn, GitHub, Hack The Box, HackerOne and Bugcrowd. Open to purple-team, detection and application security work.",
             main=main,
             active="contact",
@@ -1077,7 +1103,7 @@ def build_404() -> None:
         OUT / "404.html",
         page(
             path="/404.html",
-            title=f"Not found — {SITE['handle']}",
+            title=f"Not found — {SITE['sitename']}",
             description="That page is not here.",
             main=main,
         ),
@@ -1197,7 +1223,7 @@ Hiring: {SITE['url'].rstrip('/')}/contact/
         OUT / "site.webmanifest",
         json.dumps(
             {
-                "name": f"{SITE['name']} — {SITE['handle']}",
+                "name": f"{SITE['name']} — {SITE['sitename']}",
                 "short_name": SITE["handle"],
                 "description": SITE["description"],
                 "start_url": "/",
