@@ -30,8 +30,50 @@
   .frame {
     position: relative; z-index: 2;
     height: 100%;
-    padding: 58px 64px 48px;
+    padding: 54px 64px 44px;
     display: flex; flex-direction: column; justify-content: space-between;
+  }
+
+  .main {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) 330px;
+    gap: 54px;
+    align-items: center;
+    flex: 1;
+    padding-bottom: 26px;
+  }
+
+  .rail {
+    border-top: 1px solid rgba(236,231,219,.28);
+    border-bottom: 1px solid rgba(236,231,219,.12);
+    align-self: center;
+  }
+
+  .rail > div {
+    display: grid;
+    grid-template-columns: 82px minmax(0, 1fr);
+    gap: 14px;
+    padding: 13px 0;
+    border-top: 1px solid rgba(236,231,219,.12);
+  }
+
+  .rail > div:first-child { border-top: 0; }
+
+  .rail span {
+    font-family: "IBM Plex Mono", monospace;
+    font-size: 10.5px;
+    letter-spacing: .16em;
+    text-transform: uppercase;
+    color: #6a665c;
+    padding-top: 3px;
+  }
+
+  .rail b {
+    font-family: "Newsreader", Georgia, serif;
+    font-weight: 400;
+    font-size: 16.5px;
+    line-height: 1.32;
+    color: #cdc7b9;
   }
 
   .top {
@@ -79,8 +121,17 @@
         <span class="left"><span class="lamp"></span>Purple team · security engineering</span>
         <span>2024 — 26</span>
       </div>
-      <h1>Abdelrahman <em>Khaled</em></h1>
-      <p class="lede">Offensive testing and detection engineering — the test that proves it, and the telemetry that keeps it fixed.</p>
+      <div class="main">
+        <div>
+          <h1>Abdelrahman <em>Khaled</em></h1>
+          <p class="lede">Offensive testing and detection engineering — the test that proves it, and the telemetry that keeps it fixed.</p>
+        </div>
+        <div class="rail">
+          <div><span>Focus</span><b>Detection engineering, application security</b></div>
+          <div><span>Surface</span><b>Web · API · Active Directory · Android · LLM</b></div>
+          <div><span>Certs</span><b>CRTP · eMAPT — in progress</b></div>
+        </div>
+      </div>
     </div>
     <div class="bottom">
       <span><b>ave-x.github.io</b></span>
