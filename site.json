@@ -16,24 +16,6 @@
     "hackerone": "https://hackerone.com/glex",
     "bugcrowd": "https://bugcrowd.com/h/glex"
   },
-  "stats": [
-    [
-      "06",
-      "valid disclosures"
-    ],
-    [
-      "02",
-      "hall-of-fame fixes"
-    ],
-    [
-      "03",
-      "programmes hunted"
-    ],
-    [
-      "02",
-      "certs in progress"
-    ]
-  ],
   "tagLabels": {
     "llm": "LLM",
     "mcp": "MCP",
