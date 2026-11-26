@@ -96,6 +96,11 @@ body::after {
   background-size: 220px 220px;
 }
 
+/* the hidden attribute must beat author display rules */
+[hidden] {
+  display: none !important;
+}
+
 img {
   display: block;
   max-width: 100%;
