@@ -629,15 +629,8 @@ def build_home() -> None:
     for sheet in SHEETS[:3]:
         sheet_rows.append(render_sheet_row(sheet))
 
-    stats = "".join(
-        f'<div class="stat"><span class="stat__n">{esc(n)}</span>'
-        f'<span class="stat__l">{esc(label)}</span></div>'
-        for n, label in SITE["stats"]
-    )
-
     main = render(
         "home.html",
-        STATS=stats,
         WORK_ROWS="".join(work_rows),
         WRITING_ROWS="".join(writing_rows),
         SHEET_ROWS="".join(sheet_rows),

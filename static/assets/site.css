@@ -344,7 +344,7 @@ hr {
   grid-template-columns: minmax(0, 1.12fr) minmax(0, 0.88fr);
   gap: clamp(2rem, 5vw, 5rem);
   align-items: center;
-  min-height: calc(90svh - 4.25rem);
+  min-height: calc(78svh - 4.25rem);
   position: relative;
   z-index: 1;
 }
@@ -479,48 +479,11 @@ hr {
   color: var(--amber);
 }
 
-.ledger {
-  border-top: 1px solid var(--line);
-  border-bottom: 1px solid var(--line);
-  background: linear-gradient(180deg, rgba(236, 231, 219, 0.015), transparent);
-  position: relative;
-  z-index: 1;
-}
-
-.ledger__in {
-  display: grid;
-  grid-template-columns: repeat(4, 1fr);
-  gap: 1.5rem;
-  padding: 1.5rem 0;
-}
-
-.stat {
-  display: flex;
-  align-items: baseline;
-  gap: 0.7rem;
-  min-width: 0;
-}
-
-.stat__n {
-  font-size: 1.75rem;
-  font-weight: 300;
-  letter-spacing: -0.02em;
-  color: var(--ink);
-  flex: none;
-  font-variant-numeric: tabular-nums;
-}
-
-.stat__l {
-  font-family: var(--mono);
-  font-size: 0.62rem;
-  line-height: 1.5;
-  letter-spacing: 0.07em;
-  text-transform: uppercase;
-  color: var(--muted);
-  max-width: 22ch;
-}
-
 /* -------------------------------------------------------------- sections */
+.hero + .section {
+  border-top: 1px solid var(--line);
+}
+
 .section {
   padding: clamp(3rem, 6.5vw, 5.5rem) 0;
   position: relative;
@@ -2190,11 +2153,6 @@ body.page-about main {
     display: none;
   }
 
-  .ledger__in {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-    gap: 1rem 1.5rem;
-  }
-
   .card__head {
     grid-template-columns: 2.25rem minmax(0, 1fr);
     row-gap: 0.25rem;
@@ -2275,15 +2233,6 @@ body.page-about main {
   .dual__col + .dual__col {
     border-left: 0;
     border-top: 1px solid var(--line);
-  }
-
-  .stat__n {
-    font-size: 1.45rem;
-  }
-
-  .stat__l {
-    font-size: 0.56rem;
-    letter-spacing: 0.08em;
   }
 
   .post-title,
