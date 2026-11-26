@@ -514,7 +514,6 @@ JSONLD_PERSON = {
     "email": f"mailto:{SITE['email']}",
     "address": {
         "@type": "PostalAddress",
-        "addressLocality": "Beni Suef",
         "addressCountry": "EG",
     },
     "knowsAbout": [
@@ -995,7 +994,7 @@ WASH_ABOUT = """
 FACTS_ABOUT = """
 <dl>
   <dt>Based in</dt>
-  <dd>Beni Suef, Egypt — GMT+2</dd>
+  <dd>Egypt</dd>
   <dt>Focus</dt>
   <dd>Purple team · detection engineering</dd>
   <dt>Platforms</dt>
