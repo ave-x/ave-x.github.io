@@ -70,22 +70,33 @@
 
     var apply = function (tag) {
       var shown = 0;
+      var liveTags = {};
+
       rows.forEach(function (row) {
-        var match = !tag || (" " + row.getAttribute("data-tags") + " ").indexOf(" " + tag + " ") !== -1;
+        var tags = (row.getAttribute("data-tags") || "").split(" ").filter(Boolean);
+        var match = !tag || tags.indexOf(tag) !== -1;
         row.hidden = !match;
-        if (match) shown += 1;
+        if (match) {
+          shown += 1;
+          tags.forEach(function (t) { liveTags[t] = true; });
+        }
       });
+
+      /* facet the chips: only keep tags that still have something behind them */
+      chips.forEach(function (chip) {
+        var t = chip.getAttribute("data-tag");
+        var on = t === tag;
+        chip.classList.toggle("is-on", on);
+        chip.setAttribute("aria-pressed", on ? "true" : "false");
+        if (t) chip.hidden = !liveTags[t];
+      });
+
       if (status) {
         status.textContent = shown === rows.length
           ? rows.length + " posts"
-          : shown + " of " + rows.length + " posts · " + tag;
+          : shown + " of " + rows.length + " posts \u00b7 " + tag;
       }
       if (empty) empty.hidden = shown !== 0;
-      chips.forEach(function (chip) {
-        var on = chip.getAttribute("data-tag") === tag;
-        chip.classList.toggle("is-on", on);
-        chip.setAttribute("aria-pressed", on ? "true" : "false");
-      });
     };
 
     chips.forEach(function (chip) {

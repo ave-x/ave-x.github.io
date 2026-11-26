@@ -19,10 +19,12 @@ before it exits, so a broken href fails the build with a nonzero status.
 ```
 content/
   posts/*.md        one markdown file per post (front matter + body)
+  cheatsheets/*.md  desk references, same front matter plus an `area`
   pages/about.md    long-form page copy
-  work.json         projects shown on /work/ and the home page
+  work.json         projects shown on /projects/ and the home page
 theme/              HTML layout ({{ TOKEN }} substitution, no logic)
-static/             CSS, JS, images, icons — copied verbatim to site/
+static/             CSS, JS, icons — copied verbatim to site/
+media/plates/       photographs, intentionally unpublished for now
 tools/
   shot.py           WebKitGTK screenshot helper (design review only)
   shot-prep.js      forces reveal animations on before a capture
@@ -56,6 +58,26 @@ HTML blocks. Anything else renders as text, which is the point.
 Add a tag label (e.g. `llm` → `LLM`) in `site.json` under `tagLabels`, and
 choose its colour dot under `tagGroups` (`offense`, `defense`, `field`).
 
+## Writing a cheatsheet
+
+`content/cheatsheets/your-sheet.md`:
+
+```markdown
+---
+title: Authorization logging checklist
+slug: authorization-logging
+area: Detection            # Detection | AI | Field | anything short
+date: 2026-11-20
+updated: 2026-11-20
+dek: One sentence shown in the index and under the title.
+tags: detection, logging, web
+---
+```
+
+Cheatsheets get `/cheatsheets/<slug>/`, appear in the index, the home page
+(three most recently updated) and on their tag pages under a "Cheatsheets"
+group. Keep them shorter than a post: tables, checklists, commands.
+
 ## Adding a project
 
 Edit `content/work.json`. Each entry takes `slug`, `title`, `meta`
@@ -83,19 +105,19 @@ before building so canonical links, RSS and sitemap follow.
 - Type: **Newsreader** (display and prose) and **IBM Plex Mono** (labels, meta,
   code). Loaded from Google Fonts; both have local fallbacks. Self-host the
   woff2 files if you want zero third-party requests.
-- Palette is sampled from the photographs: `#0a0b0a` ground, `#e5b06a` sodium
-  lamp, `#93aec7` dusk, `#ece7db` warm ink.
+- Palette: `#0a0b0a` ground, `#e5b06a` sodium lamp, `#93aec7` dusk, `#ece7db`
+  warm ink. Type carries the design; there are no photographs in the layout.
 - The grain is one inline SVG `feTurbulence` layer, not an image dependency.
 - Motion is limited to a 0.75s reveal and a 1px reading-progress bar; both are
   disabled under `prefers-reduced-motion`.
 - Every page is static HTML with a JSON-LD block, Open Graph tags, and a
   hand-written print stylesheet.
+- Writing tags are faceted: selecting one hides chips that have no matching post.
 
 ## Things to review before publishing
 
-- The three photographs are the plates supplied as references. If they are not
-  yours to publish, replace `static/assets/img/*` (the CSS only needs the same
-  filenames) or drop the `<figure>` elements from `theme/home.html`.
+- Photographs are parked in `media/plates/` and deliberately not published.
+  Nothing in the site references them yet; placement and crops are still open.
 - The four posts are starter essays written in the first person from your CV.
   Read them as drafts: they are opinions and methodology, no fabricated
   disclosures or results, but they should sound like you before they go live.

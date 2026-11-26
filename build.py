@@ -332,6 +332,30 @@ POSTS = sorted(
 )
 PUBLISHED = [p for p in POSTS if not p.draft]
 
+class Sheet:
+    def __init__(self, path: Path) -> None:
+        meta, body = parse_front_matter(path.read_text(encoding="utf-8"))
+        self.slug = meta.get("slug") or path.stem
+        self.title = meta["title"]
+        self.dek = meta.get("dek", "")
+        self.area = meta.get("area", "Reference")
+        self.date = dt.date.fromisoformat(meta["date"])
+        self.updated = (
+            dt.date.fromisoformat(meta["updated"]) if meta.get("updated") else self.date
+        )
+        self.tags = parse_tags(meta.get("tags"))
+        self.body_html, self.headings = md_to_html(body)
+        words = len(re.findall(r"\S+", re.sub(r"<[^>]+>", " ", self.body_html)))
+        self.minutes = max(1, math.ceil(words / 230))
+        self.url = f"/cheatsheets/{self.slug}/"
+
+
+SHEETS = sorted(
+    (Sheet(p) for p in sorted((CONTENT / "cheatsheets").glob("*.md"))),
+    key=lambda sheet: sheet.updated,
+    reverse=True,
+)
+
 for item in WORK:
     body_html, _ = md_to_html(item.get("body", ""))
     # h4 labels repeat across cards on /work/, so they must not carry ids
@@ -350,9 +374,21 @@ for item in WORK:
     for tag in item.get("tags", []):
         TAG_WORK.setdefault(tag, []).append(item)
 
+TAG_SHEETS: dict[str, list[Sheet]] = {}
+for sheet in SHEETS:
+    for tag in sheet.tags:
+        TAG_SHEETS.setdefault(tag, []).append(sheet)
+
 ALL_TAGS = sorted(
-    set(TAG_INDEX) | set(TAG_WORK),
-    key=lambda t: (-(len(TAG_INDEX.get(t, [])) + len(TAG_WORK.get(t, []))), tag_label(t).lower()),
+    set(TAG_INDEX) | set(TAG_WORK) | set(TAG_SHEETS),
+    key=lambda t: (
+        -(
+            len(TAG_INDEX.get(t, []))
+            + len(TAG_WORK.get(t, []))
+            + len(TAG_SHEETS.get(t, []))
+        ),
+        tag_label(t).lower(),
+    ),
 )
 POST_TAGS = sorted(
     {t for p in PUBLISHED for t in p.tags}, key=lambda t: tag_label(t).lower()
@@ -385,20 +421,22 @@ def render(template: str, **values) -> str:
 
 def nav_html(active: str) -> str:
     items = [
-        ("work", "Work", "/work/"),
+        ("home", "Home", "/"),
+        ("projects", "Projects", "/projects/"),
         ("writing", "Writing", "/writing/"),
-        ("tags", "Tags", "/tags/"),
+        ("cheatsheets", "Cheatsheets", "/cheatsheets/"),
         ("about", "About", "/about/"),
         ("contact", "Contact", "/contact/"),
     ]
     parts = []
     for key, label, href in items:
-        cls = (
-            ' class="nav__link is-active" aria-current="page"'
-            if key == active
-            else ' class="nav__link"'
-        )
-        parts.append(f"<a{cls} href=\"{href}\">{label}</a>")
+        mods = " nav__link--home" if key == "home" else ""
+        if key == active:
+            mods += " is-active"
+            ari = ' aria-current="page"'
+        else:
+            ari = ""
+        parts.append(f'<a class="nav__link{mods}" href="{href}"{ari}>{label}</a>')
     return "".join(parts)
 
 
@@ -419,8 +457,9 @@ def footer_html() -> str:
         (
             "Index",
             [
-                ("Work", "/work/"),
+                ("Projects", "/projects/"),
                 ("Writing", "/writing/"),
+                ("Cheatsheets", "/cheatsheets/"),
                 ("Tags", "/tags/"),
                 ("About", "/about/"),
             ],
@@ -438,7 +477,7 @@ def footer_html() -> str:
             [
                 ("HackerOne", links["hackerone"]),
                 ("Bugcrowd", links["bugcrowd"]),
-                ("RSS", "/feed.xml"),
+                ("Email", f"mailto:{SITE['email']}"),
             ],
         ),
     ]
@@ -460,10 +499,6 @@ def footer_html() -> str:
     <a class="foot-cta__mail" href="mailto:{esc(SITE['email'])}">{esc(SITE['email'])}</a>
   </div>
   <div class="foot-grid">{''.join(blocks)}</div>
-  <div class="colophon-line">
-    <p class="tiny">© {TODAY.year} {esc(SITE['name'])}. No analytics, no cookies, no trackers.</p>
-    <p class="tiny">Baked {human_date(TODAY)} · hand-written HTML/CSS · <a href="/humans.txt">humans.txt</a> · <a href="/.well-known/security.txt">security.txt</a> · <a href="{esc(SITE['links']['repo'])}">source</a></p>
-  </div>
 </div>
 """
 
@@ -543,6 +578,18 @@ def page(
 # --------------------------------------------------------------------------
 
 
+def render_sheet_row(sheet: "Sheet") -> str:
+    return render(
+        "partial_sheet_row.html",
+        AREA=esc(sheet.area),
+        TITLE=esc(sheet.title),
+        URL=esc(sheet.url),
+        DEK=esc(sheet.dek),
+        TAGS=tag_links(sheet.tags),
+        UPDATED=esc(human_date(sheet.updated)),
+    )
+
+
 def build_home() -> None:
     featured = sorted(
         [w for w in WORK if w.get("featured")], key=lambda w: w.get("order", 99)
@@ -578,6 +625,10 @@ def build_home() -> None:
             )
         )
 
+    sheet_rows = []
+    for sheet in SHEETS[:3]:
+        sheet_rows.append(render_sheet_row(sheet))
+
     stats = "".join(
         f'<div class="stat"><span class="stat__n">{esc(n)}</span>'
         f'<span class="stat__l">{esc(label)}</span></div>'
@@ -589,6 +640,7 @@ def build_home() -> None:
         STATS=stats,
         WORK_ROWS="".join(work_rows),
         WRITING_ROWS="".join(writing_rows),
+        SHEET_ROWS="".join(sheet_rows),
         POST_COUNT=str(len(PUBLISHED)),
         WORK_COUNT=str(len(WORK)),
         YEAR=str(TODAY.year),
@@ -612,7 +664,7 @@ def link_arrow(url: str, label: str) -> str:
     return f'<a class="arrow arrow--quiet" href="{esc(url)}">{esc(label)}</a>'
 
 
-def build_work() -> None:
+def build_projects() -> None:
     rows = []
     for i, item in enumerate(sorted(WORK, key=lambda w: w.get("order", 99)), start=1):
         rows.append(
@@ -628,15 +680,15 @@ def build_work() -> None:
                 LINK=link_arrow(item.get("link", ""), item.get("linkLabel", "source")),
             )
         )
-    main = render("work.html", ROWS="".join(rows), COUNT=str(len(WORK)))
+    main = render("projects.html", ROWS="".join(rows), COUNT=str(len(WORK)))
     write(
-        OUT / "work" / "index.html",
+        OUT / "projects" / "index.html",
         page(
-            path="/work/",
-            title=f"Work — {SITE['handle']}",
+            path="/projects/",
+            title=f"Projects — {SITE['handle']}",
             description="Tools, methodology and firmware: an MCP server for offensive workflows, an LLM gateway, a MAVLink companion computer, a testing methodology and a habit tracker.",
             main=main,
-            active="work",
+            active="projects",
         ),
     )
 
@@ -680,27 +732,27 @@ def build_writing() -> None:
     )
 
 
+def toc_html(headings) -> str:
+    parts = []
+    for lvl, hid, text in headings:
+        if lvl != 2:
+            continue
+        label = re.sub(r"[`*]", "", text)
+        parts.append(f'<a class="toc__link toc__link--h{lvl}" href="#{hid}">{esc(label)}</a>')
+    if len(parts) < 2:
+        return ""
+    return (
+        '<nav class="toc" aria-label="On this page">'
+        f'<p class="toc__head">On this page</p>{"".join(parts)}</nav>'
+    )
+
+
 def build_posts() -> None:
     for idx, post in enumerate(PUBLISHED):
         newer = PUBLISHED[idx - 1] if idx > 0 else None
         older = PUBLISHED[idx + 1] if idx + 1 < len(PUBLISHED) else None
 
-        toc = ""
-        if sum(1 for h in post.headings if h[0] == 2) >= 2:
-            toc_parts = []
-            for lvl, hid, text in post.headings:
-                if lvl != 2:
-                    continue
-                label = re.sub(r"[`*]", "", text)
-                toc_parts.append(
-                    f'<a class="toc__link toc__link--h{lvl}" href="#{hid}">'
-                    f"{esc(label)}</a>"
-                )
-            links = "".join(toc_parts)
-            toc = (
-                '<nav class="toc" aria-label="On this page">'
-                '<p class="toc__head">On this page</p>' + links + "</nav>"
-            )
+        toc = toc_html(post.headings)
 
         nav_items = []
         if newer:
@@ -766,6 +818,58 @@ def build_posts() -> None:
         )
 
 
+def build_cheatsheets() -> None:
+    rows = "".join(render_sheet_row(sheet) for sheet in SHEETS)
+    main = render("cheatsheets.html", ROWS=rows)
+    write(
+        OUT / "cheatsheets" / "index.html",
+        page(
+            path="/cheatsheets/",
+            title=f"Cheatsheets — {SITE['handle']}",
+            description="Desk references for testing and detection: authorization logging, MCP server review, MAVLink v2 frames.",
+            main=main,
+            active="cheatsheets",
+        ),
+    )
+
+    for sheet in SHEETS:
+        ld = {
+            "@context": "https://schema.org",
+            "@type": "TechArticle",
+            "headline": sheet.title,
+            "description": sheet.dek,
+            "datePublished": sheet.date.isoformat(),
+            "dateModified": sheet.updated.isoformat(),
+            "author": {"@type": "Person", "name": SITE["name"], "url": SITE["url"]},
+            "mainEntityOfPage": SITE["url"].rstrip("/") + sheet.url,
+            "keywords": ", ".join(tag_label(t) for t in sheet.tags),
+        }
+        main = render(
+            "cheatsheet.html",
+            AREA=esc(sheet.area),
+            TITLE=esc(sheet.title),
+            DEK=esc(sheet.dek),
+            UPDATED=esc(human_date(sheet.updated)),
+            MINUTES=str(sheet.minutes),
+            TAGS=tag_links(sheet.tags),
+            TOC=toc_html(sheet.headings),
+            BODY=sheet.body_html,
+        )
+        write(
+            OUT / sheet.url.strip("/") / "index.html",
+            page(
+                path=sheet.url,
+                title=f"{sheet.title} — {SITE['handle']}",
+                description=sheet.dek,
+                main=main,
+                active="cheatsheets",
+                og_type="article",
+                body_class="page-sheet",
+                ld=ld,
+            ),
+        )
+
+
 def build_tags() -> None:
     groups: dict[str, list[str]] = {"offense": [], "defense": [], "field": [], "other": []}
     for tag in ALL_TAGS:
@@ -786,7 +890,7 @@ def build_tags() -> None:
         items = "".join(
             f'<a class="tagrow" href="/tags/{esc(tag)}/">'
             f'<span class="tagrow__label">{esc(tag_label(tag))}</span>'
-            f'<span class="tagrow__count">{len(TAG_INDEX.get(tag, [])) + len(TAG_WORK.get(tag, [])):02d}</span></a>'
+            f'<span class="tagrow__count">{len(TAG_INDEX.get(tag, [])) + len(TAG_WORK.get(tag, [])) + len(TAG_SHEETS.get(tag, [])):02d}</span></a>'
             for tag in sorted(groups[kind], key=lambda t: tag_label(t).lower())
         )
         sections.append(
@@ -809,7 +913,8 @@ def build_tags() -> None:
     for tag in ALL_TAGS:
         posts = TAG_INDEX.get(tag, [])
         projects = TAG_WORK.get(tag, [])
-        total = len(posts) + len(projects)
+        sheets = TAG_SHEETS.get(tag, [])
+        total = len(posts) + len(projects) + len(sheets)
 
         post_rows = "".join(
             render(
@@ -846,6 +951,15 @@ def build_tags() -> None:
                 + "</div>"
             )
 
+        sheet_html = ""
+        if sheets:
+            sheet_rows = "".join(render_sheet_row(sheet) for sheet in sheets)
+            sheet_html = (
+                '<h2 class="tag-sub">Cheatsheets</h2><div class="list">'
+                + sheet_rows
+                + "</div>"
+            )
+
         post_html = ""
         if post_rows:
             post_html = (
@@ -857,6 +971,7 @@ def build_tags() -> None:
             TAG=esc(tag_label(tag)),
             COUNT=str(total),
             PROJECTS=project_html,
+            SHEETS=sheet_html,
             POSTS=post_html,
         )
         write(
@@ -878,6 +993,11 @@ def load_page(name: str) -> tuple[dict, str]:
     body_html, _ = md_to_html(body)
     return meta, body_html
 
+
+WASH_ABOUT = """
+<img class="wash wash--one" src="/assets/img/wash-stair.jpg" alt="" loading="lazy" decoding="async">
+<img class="wash wash--two" src="/assets/img/wash-store.jpg" alt="" loading="lazy" decoding="async">
+"""
 
 FACTS_ABOUT = """
 <dl>
@@ -907,6 +1027,7 @@ def build_about() -> None:
         LEDE="Security engineer working both sides of the table. Two years of testing, a habit of asking what the logs saw.",
         BODY=body_html,
         FACTS=FACTS_ABOUT,
+        WASH="",
         GRID_CLASS="page-grid",
     )
     write(
@@ -928,7 +1049,6 @@ CONTACTS = [
     ("Bugcrowd", SITE["links"]["bugcrowd"], "h/glex"),
     ("LinkedIn", SITE["links"]["linkedin"], "abdelrahmankhaled"),
     ("GitHub", SITE["links"]["github"], "@ave-x"),
-    ("RSS", "/feed.xml", "feed.xml"),
 ]
 
 
@@ -974,10 +1094,10 @@ def build_404() -> None:
 
 def build_redirects() -> None:
     redirects = {
+        "work": "/projects/",
+        "work/": "/projects/",
         "blog": "/writing/",
         "blog/hello-world.html": "/writing/",
-        "projects": "/work/",
-        "projects/": "/work/",
         "blog/": "/writing/",
     }
     for src, dest in redirects.items():
@@ -1025,13 +1145,15 @@ def build_feed() -> None:
 def build_sitemap() -> None:
     urls = [
         ("/", TODAY),
-        ("/work/", TODAY),
+        ("/projects/", TODAY),
         ("/writing/", TODAY),
+        ("/cheatsheets/", TODAY),
         ("/tags/", TODAY),
         ("/about/", TODAY),
         ("/contact/", TODAY),
     ]
     urls += [(p.url, p.updated or p.date) for p in PUBLISHED]
+    urls += [(s.url, s.updated) for s in SHEETS]
     urls += [(f"/tags/{t}/", TODAY) for t in ALL_TAGS]
     body = "".join(
         f"  <url><loc>{SITE['url'].rstrip('/')}{path}</loc>"
@@ -1155,8 +1277,9 @@ def main() -> int:
     CSS_HASH = fingerprint(css) if css.exists() else "dev"
 
     build_home()
-    build_work()
+    build_projects()
     build_writing()
+    build_cheatsheets()
     build_posts()
     build_tags()
     build_about()
@@ -1172,7 +1295,8 @@ def main() -> int:
     problems = check_links()
 
     print(
-        f"built {pages} pages · {len(PUBLISHED)} posts · {len(WORK)} projects · "
+        f"built {pages} pages · {len(PUBLISHED)} posts · {len(SHEETS)} cheatsheets · "
+        f"{len(WORK)} projects · "
         f"{len(ALL_TAGS)} tags · {size / 1024:.0f} KB"
     )
     if problems:

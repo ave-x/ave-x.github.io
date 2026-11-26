@@ -6,115 +6,88 @@
   @import url("https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&family=Newsreader:ital,opsz,wght@0,6..72,200..500;1,6..72,200..500&display=swap");
 
   * { margin: 0; padding: 0; box-sizing: border-box; }
-
   html, body { width: 1200px; height: 630px; }
-
   body {
     background: #0a0b0a;
     color: #ece7db;
     font-family: "Newsreader", Georgia, serif;
-    display: grid;
-    grid-template-columns: 1fr 430px;
-    overflow: hidden;
     position: relative;
+    overflow: hidden;
   }
 
-  .left {
-    padding: 64px 56px 56px 72px;
-    display: flex;
-    flex-direction: column;
-    justify-content: space-between;
+  .glow {
+    position: absolute; inset: 0;
+    background: radial-gradient(680px 380px at 12% -14%, rgba(229,176,106,.11), transparent 68%),
+                radial-gradient(520px 320px at 96% 118%, rgba(147,174,199,.06), transparent 70%);
   }
 
-  .kicker {
+  .grain {
+    position: absolute; inset: 0; z-index: 5; pointer-events: none; opacity: .32;
+    mix-blend-mode: overlay;
+    background-image: url("data:image/svg+xml;charset=utf-8,%3Csvg xmlns='http://www.w3.org/2000/svg' width='220' height='220'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.82' numOctaves='3' stitchTiles='stitch'/%3E%3CfeColorMatrix type='saturate' values='0'/%3E%3C/filter%3E%3Crect width='220' height='220' filter='url(%23n)' opacity='0.42'/%3E%3C/svg%3E");
+  }
+
+  .frame {
+    position: relative; z-index: 2;
+    height: 100%;
+    padding: 58px 64px 48px;
+    display: flex; flex-direction: column; justify-content: space-between;
+  }
+
+  .top {
+    display: flex; align-items: center; justify-content: space-between;
     font-family: "IBM Plex Mono", monospace;
-    font-size: 13px;
-    letter-spacing: 0.22em;
-    text-transform: uppercase;
-    color: #928d80;
-    display: flex;
-    align-items: center;
-    gap: 10px;
+    font-size: 12.5px; letter-spacing: .2em; text-transform: uppercase;
+    color: #8d897d;
   }
 
-  .kicker::before {
-    content: "";
-    width: 7px; height: 7px;
-    background: #e5b06a;
+  .top .left { display: flex; align-items: center; gap: 12px; }
+
+  .lamp {
+    width: 7px; height: 7px; background: #e5b06a;
     box-shadow: 0 0 14px rgba(229,176,106,.7);
   }
 
   h1 {
-    font-size: 78px;
-    line-height: 0.94;
-    font-weight: 300;
-    letter-spacing: -0.035em;
-    margin: 34px 0 22px;
+    font-size: 96px; line-height: .92; font-weight: 300;
+    letter-spacing: -.038em; margin-top: 26px;
   }
 
   h1 em { font-style: italic; color: #cdc7b9; display: block; }
 
   .lede {
-    font-size: 23px;
-    line-height: 1.42;
-    color: #cdc7b9;
-    max-width: 18em;
+    margin-top: 22px; max-width: 21em;
+    font-size: 20px; line-height: 1.42; color: #cdc7b9;
   }
 
-  .lede em { color: #f3cb93; }
-
-  .foot {
+  .bottom {
+    border-top: 1px solid rgba(236,231,219,.16);
+    padding-top: 16px;
+    display: flex; align-items: baseline; justify-content: space-between; gap: 28px;
     font-family: "IBM Plex Mono", monospace;
-    font-size: 13px;
-    letter-spacing: 0.08em;
-    color: #6a665c;
-    display: flex;
-    gap: 22px;
-    align-items: baseline;
+    font-size: 12px; letter-spacing: .1em; color: #6a665c;
   }
 
-  .foot b { color: #cdc7b9; font-weight: 400; }
-
-  .plate { position: relative; overflow: hidden; }
-
-  .plate img {
-    width: 100%; height: 100%;
-    object-fit: cover;
-    object-position: 56% 45%;
-    filter: contrast(1.04) saturate(0.92) brightness(0.9);
-  }
-
-  .plate::after {
-    content: "";
-    position: absolute; inset: 0;
-    background:
-      linear-gradient(90deg, #0a0b0a 0%, rgba(10,11,10,0) 22%),
-      linear-gradient(0deg, rgba(6,7,6,.7), rgba(6,7,6,0) 45%);
-  }
-
-  .grain {
-    position: absolute; inset: 0; z-index: 5; pointer-events: none; opacity: .3;
-    mix-blend-mode: overlay;
-    background-image: url("data:image/svg+xml;charset=utf-8,%3Csvg xmlns='http://www.w3.org/2000/svg' width='220' height='220'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.82' numOctaves='3' stitchTiles='stitch'/%3E%3CfeColorMatrix type='saturate' values='0'/%3E%3C/filter%3E%3Crect width='220' height='220' filter='url(%23n)' opacity='0.42'/%3E%3C/svg%3E");
-  }
-
-  .lamp {
-    position: absolute; inset: 0; pointer-events: none;
-    background: radial-gradient(760px 420px at 86% -10%, rgba(229,176,106,.10), transparent 70%);
-  }
+  .bottom b { color: #cdc7b9; font-weight: 400; }
 </style>
 </head>
 <body>
-  <div class="left">
+  <div class="glow"></div>
+  <div class="frame">
     <div>
-      <p class="kicker">Purple team · security engineering</p>
+      <div class="top">
+        <span class="left"><span class="lamp"></span>Purple team · security engineering</span>
+        <span>2024 — 26</span>
+      </div>
       <h1>Abdelrahman <em>Khaled</em></h1>
-      <p class="lede">I break systems, then write the detection that <em>should</em> have caught me.</p>
+      <p class="lede">Offensive testing and detection engineering — the test that proves it, and the telemetry that keeps it fixed.</p>
     </div>
-    <p class="foot"><b>ave-x</b><span>ave-x.github.io</span><span>attacks · detection</span></p>
+    <div class="bottom">
+      <span><b>ave-x.github.io</b></span>
+      <span>Projects · Writing · Cheatsheets</span>
+      <span>Beni Suef, EG</span>
+    </div>
   </div>
-  <div class="plate"><img src="../static/assets/img/hero-stair.jpg" alt=""></div>
-  <div class="lamp"></div>
   <div class="grain"></div>
 </body>
 </html>
