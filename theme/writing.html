@@ -1,0 +1,27 @@
+<header class="page-head wrap">
+  <p class="kicker">Writing</p>
+  <h1 class="page-title">Notes from the field.</h1>
+  <p class="page-lede">Offensive testing, detection engineering, AI systems, and the hardware in between. Written for the person who has to fix the thing I just broke.</p>
+</header>
+
+<div class="wrap">
+  <div class="filters">
+    <p class="filters__label">Filter</p>
+    <div class="filters__row" role="group" aria-label="Filter posts by tag">
+      <button class="chip is-on" type="button" data-tag="">All</button>
+      {{FILTERS}}
+    </div>
+  </div>
+
+  <p class="filter-status tiny" id="filter-status" aria-live="polite">{{COUNT}} posts</p>
+
+  <div class="list" id="post-list">
+    {{ROWS}}
+  </div>
+
+  <p class="empty" id="empty-state" hidden>Nothing filed under that tag yet.</p>
+
+  <div class="feed-note">
+    <p>Prefer a reader? <a href="/feed.xml">RSS</a>. No newsletter, no email capture, no subjects to split.</p>
+  </div>
+</div>

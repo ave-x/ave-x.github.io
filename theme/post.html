@@ -1,0 +1,22 @@
+<article class="post">
+  <div class="progress" aria-hidden="true"><span id="progress-bar"></span></div>
+
+  <header class="post-head wrap">
+    <p class="kicker"><time datetime="{{DATETIME}}">{{DATE}}</time><span class="sep">·</span>{{MINUTES}} read{{UPDATED}}</p>
+    <h1 class="post-title">{{TITLE}}</h1>
+    <p class="post-dek">{{DEK}}</p>
+    {{TAGS}}
+  </header>
+
+  {{~COVER}}
+
+  <div class="wrap post-grid">
+    <aside class="post-aside">{{~TOC}}</aside>
+    <div class="prose prose--post" id="article-body">{{~BODY}}</div>
+  </div>
+
+  <footer class="wrap post-foot">
+    <div class="pager">{{~PAGER}}</div>
+    <p class="post-sign"><a class="arrow arrow--quiet" href="/writing/">Back to writing</a></p>
+  </footer>
+</article>

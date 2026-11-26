@@ -1,0 +1,87 @@
+{
+  "name": "Abdelrahman Khaled",
+  "handle": "ave-x",
+  "role": "Purple Team Security Engineer",
+  "tagline": "Attack, detect, explain.",
+  "description": "Purple team security engineer working both sides of the table: offensive testing across web, API, Active Directory, Android and AI systems, and the detection engineering that should have caught it.",
+  "url": "https://ave-x.github.io",
+  "email": "abdelrahmanomar753@gmail.com",
+  "location": "Beni Suef, Egypt",
+  "timezone": "Africa/Cairo",
+  "links": {
+    "github": "https://github.com/ave-x",
+    "repo": "https://github.com/ave-x/ave-x.github.io",
+    "linkedin": "https://www.linkedin.com/in/abdelrahmankhaled-738821316",
+    "htb": "https://profile.hackthebox.com/profile/019edb3d-0029-736e-ba37-a3f1bbe81604",
+    "hackerone": "https://hackerone.com/glex",
+    "bugcrowd": "https://bugcrowd.com/h/glex"
+  },
+  "stats": [
+    [
+      "06",
+      "valid disclosures"
+    ],
+    [
+      "02",
+      "hall-of-fame fixes"
+    ],
+    [
+      "03",
+      "programmes hunted"
+    ],
+    [
+      "02",
+      "certs in progress"
+    ]
+  ],
+  "tagLabels": {
+    "llm": "LLM",
+    "mcp": "MCP",
+    "ad": "Active Directory",
+    "mavlink": "MAVLink",
+    "dotnet": ".NET",
+    "owasp": "OWASP",
+    "ai": "AI",
+    "esp32": "ESP32",
+    "detection": "Detection",
+    "siem": "SIEM",
+    "sigma": "Sigma",
+    "ir": "Incident response",
+    "api": "API",
+    "ios": "iOS"
+  },
+  "tagGroups": {
+    "offense": [
+      "web",
+      "api",
+      "ad",
+      "android",
+      "llm",
+      "ai",
+      "mcp",
+      "injection",
+      "recon",
+      "methodology",
+      "owasp",
+      "tooling"
+    ],
+    "defense": [
+      "detection",
+      "siem",
+      "sigma",
+      "ir",
+      "hardening",
+      "logging",
+      "forensics"
+    ],
+    "field": [
+      "embedded",
+      "mavlink",
+      "esp32",
+      "hardware",
+      "drone",
+      "protocol",
+      "radio"
+    ]
+  }
+}

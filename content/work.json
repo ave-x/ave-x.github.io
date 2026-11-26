@@ -1,0 +1,62 @@
+[
+  {
+    "slug": "mcp-server",
+    "title": "Offensive Security MCP Server",
+    "meta": "tooling · 2025",
+    "order": 1,
+    "featured": true,
+    "summary": "An open-source MCP server rebuilt around offensive workflows: typed recon tools the model can call, scope enforcement it cannot talk its way out of, and artifacts a human can verify.",
+    "tags": ["ai", "mcp", "tooling"],
+    "link": "",
+    "linkLabel": "",
+    "body": "#### The problem\n\nMost of a penetration test is orchestration: run a tool, read the output, decide what to run next. That loop is where a model earns its keep, and also where a naive integration becomes dangerous — a tool that accepts arbitrary shell input is a liability with a prompt attached.\n\n#### The build\n\nI forked an existing MCP server and rebuilt the tool surface around one rule: each tool performs one deterministic step and returns structured data. Recon is a strict allowlist of binaries with typed arguments; results are written to disk as hashed artifacts and returned as JSON instead of free text the model can misread. Scope lives in the server, not in the system prompt, and every call is logged with its arguments and decision.\n\n#### What it taught me\n\nThe model's value is not exploitation. It is switching tools quickly, noticing that an output contradicts an earlier assumption, and keeping a long enumeration straight. The parts I expected to be hard were easy; the parts I expected to be easy — not wandering out of scope — were the entire engineering problem."
+  },
+  {
+    "slug": "llm-gateway",
+    "title": "llm-gateway",
+    "meta": "infrastructure · 2025",
+    "order": 2,
+    "featured": true,
+    "summary": "A self-hosted, OpenAI-compatible gateway in front of OpenAI, Anthropic and local Ollama models: per-tenant keys, PII redaction before egress, cost accounting and response caching.",
+    "tags": ["llm", "dotnet", "privacy"],
+    "link": "https://github.com/ave-x/llm-gateway",
+    "linkLabel": "repository",
+    "body": "#### The problem\n\nTeams wire model calls straight into application code. Keys end up in front-end bundles, prompts carrying customer data get logged somewhere nobody owns, costs are discovered at the end of the month, and switching provider means a rewrite.\n\n#### The build\n\nOne HTTP surface that speaks the OpenAI API. Providers sit behind routing rules; tenants get their own keys, quotas and model allowlists. A redaction layer strips identifiers before egress and records what it removed — not the original value. Cost is attributed per request and per tenant from returned token counts, and identical requests are served from a local cache.\n\n#### What it taught me\n\nRedaction is the hard part, and not because of the regex. It is deciding what counts as personal data for a given tenant, and being able to show that decision later when a request is disputed. A gateway that silently rewrites data is worse than one that refuses."
+  },
+  {
+    "slug": "skybridge",
+    "title": "skybridge",
+    "meta": "firmware · 2025",
+    "order": 3,
+    "featured": true,
+    "summary": "An ESP32 companion computer for drones: joins the vehicle link, speaks MAVLink v2 implemented from the wire format up in C, and serves live attitude, position and battery telemetry over WebSocket.",
+    "tags": ["embedded", "mavlink", "esp32", "drone"],
+    "link": "https://github.com/ave-x/skybridge",
+    "linkLabel": "repository",
+    "body": "#### The problem\n\nI wanted telemetry from a vehicle without a laptop in the loop, and I wanted to understand MAVLink as a protocol rather than as a library I call.\n\n#### The build\n\nv2 framing from the specification: start byte, payload length, flags, sequence, system and component ids, 24-bit message id, payload, CRC-16/MCRF4XX. Each message type carries a CRC extra byte, so parsing needs the dialect definitions, not just a parser. Heartbeats keep the link honest; a small WebSocket server serves a ground dashboard, with telemetry dropped rather than buffered when a client falls behind.\n\n#### What it taught me\n\nEmbedded security is mostly threat-modelling the physical layer. MAVLink has no authentication by default, signing is a shared key, and a companion computer sits inside the vehicle's trust boundary. That is a lot of authority for a board with a reset button."
+  },
+  {
+    "slug": "methodology",
+    "title": "Penetration Testing Methodology & OWASP Checklist",
+    "meta": "methodology · 2025",
+    "order": 4,
+    "featured": true,
+    "summary": "An end-to-end testing methodology with a structured OWASP Top 10 checklist, proof-of-concept templates and remediation guidance — written so the person fixing it can reproduce it.",
+    "tags": ["methodology", "owasp", "detection"],
+    "link": "",
+    "linkLabel": "",
+    "body": "#### The problem\n\nMost methodology documents stop at exploitation. The person on the other side of the report needs a reproduction path, an impact statement and a fix they can test. That is a different document.\n\n#### The build\n\nThe framework runs reconnaissance → enumeration → exploitation → post-exploitation → reporting, with a checklist for every OWASP Top 10 category and a fixed proof-of-concept template: request, response, preconditions, impact, remediation, retest. Every finding also carries a detection note — what the activity should have looked like in the logs.\n\n#### What it taught me\n\nWriting the detection note changes the finding. It forces you to describe the action rather than the outcome, and it exposes findings that are true but unobservable. Those are still real; they are just a different conversation with the team."
+  },
+  {
+    "slug": "daymark",
+    "title": "daymark",
+    "meta": "application · 2026",
+    "order": 5,
+    "featured": false,
+    "summary": "A habit tracker with streaks, a year-long heatmap and per-habit statistics. ASP.NET Core, EF Core/SQLite, JWT auth and a React + TypeScript client, wired by hand with no UI or auth framework.",
+    "tags": ["dotnet", "web", "privacy"],
+    "link": "https://github.com/ave-x/daymark",
+    "linkLabel": "repository",
+    "body": "#### The problem\n\nA small application where every layer is visible: schema, auth, state and the pieces a framework usually hides.\n\n#### The build\n\nASP.NET Core 8 with EF Core on SQLite, JWT access and refresh tokens, and a React + TypeScript client that renders a year-long heatmap. No component library and no identity provider — the boring parts are the point.\n\n#### What it taught me\n\nWriting authentication by hand teaches you where token handling goes wrong, which is the same lesson from the other side of a pentest. It also makes you much less forgiving of \"we will add rate limiting later\"."
+  }
+]

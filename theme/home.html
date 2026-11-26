@@ -1,0 +1,104 @@
+<section class="hero">
+  <div class="hero__text">
+    <p class="kicker"><span class="kicker__mark" aria-hidden="true"></span>Purple team · security engineering</p>
+    <h1 class="hero__name"><span>Abdelrahman</span> <em>Khaled</em></h1>
+    <p class="hero__lede">I break systems for a living, then write the detection that <em>should</em> have caught me. Red&#8209;team tradecraft and blue&#8209;team discipline, from the same pair of hands.</p>
+    <p class="hero__links">
+      <a class="arrow" href="/work/">Selected work</a>
+      <a class="arrow arrow--quiet" href="/writing/">Writing</a>
+    </p>
+    <p class="hero__meta">Beni Suef, Egypt · 29.07° N 31.10° E · open to roles</p>
+  </div>
+  <figure class="hero__plate">
+    <img src="/assets/img/hero-stair.jpg" width="600" height="750" alt="A stairwell landing painted in peeling green, lit by a single warm bulb, with a dark door marked 20 at the top of the stairs." fetchpriority="high" decoding="async">
+    <figcaption><span>fig. 01</span> stairwell, fourth landing, past midnight</figcaption>
+  </figure>
+</section>
+
+<section class="ledger" aria-label="At a glance">
+  <div class="wrap ledger__in">{{STATS}}</div>
+</section>
+
+<section class="section" id="work">
+  <div class="wrap">
+    <header class="section__head">
+      <p class="section__num">01 — Work</p>
+      <h2 class="section__title">Tooling, methodology, and one drone that speaks MAVLink.</h2>
+    </header>
+    <div class="list">{{WORK_ROWS}}</div>
+    <p class="more"><a class="arrow arrow--quiet" href="/work/">All {{WORK_COUNT}} projects</a></p>
+  </div>
+</section>
+
+<section class="section" id="writing">
+  <div class="wrap">
+    <header class="section__head">
+      <p class="section__num">02 — Writing</p>
+      <h2 class="section__title">Attack, detection, and the space between them.</h2>
+    </header>
+    <div class="list">{{WRITING_ROWS}}</div>
+    <p class="more"><a class="arrow arrow--quiet" href="/writing/">All {{POST_COUNT}} posts</a></p>
+  </div>
+</section>
+
+<section class="section section--approach" id="approach">
+  <div class="wrap">
+    <figure class="plate plate--band">
+      <img src="/assets/img/plate-block.jpg" width="720" height="540" alt="A concrete panel apartment block at dusk, seen from a rooftop, with one window lit." loading="lazy" decoding="async">
+      <figcaption><span>fig. 02</span> panel block, 21:05 — one window lit</figcaption>
+    </figure>
+    <header class="section__head">
+      <p class="section__num">03 — Approach</p>
+      <h2 class="section__title">A finding that ends in a PDF is a cost. A finding that ends in a detection rule is a fix.</h2>
+    </header>
+    <div class="approach">
+      <div class="approach__text">
+        <p>Purple team is the honest label. Half my week goes into breaking things — web applications, APIs, Active Directory, Android, and lately AI systems. The other half goes into the question that outlives the report: <em>what should this have looked like in the logs?</em></p>
+        <p>I came to security from building software, so I read systems the way their authors do: request paths, trust boundaries, the place where a check was assumed instead of written. The same reading works in both directions, which is the whole point.</p>
+        <p><a class="arrow arrow--quiet" href="/about/">More about how I work</a></p>
+      </div>
+      <div class="dual">
+        <div class="dual__col">
+          <h3 class="dual__head dual__head--off">Offense</h3>
+          <ul class="dual__list">
+            <li>Web &amp; API testing</li>
+            <li>Active Directory</li>
+            <li>Android</li>
+            <li>LLM &amp; agent attack surfaces</li>
+            <li>Recon &amp; OSINT</li>
+          </ul>
+        </div>
+        <div class="dual__col">
+          <h3 class="dual__head dual__head--def">Defense</h3>
+          <ul class="dual__list">
+            <li>Detection engineering, Sigma</li>
+            <li>Log analysis &amp; triage</li>
+            <li>Hardening &amp; baseline review</li>
+            <li>Remediation guidance</li>
+            <li>Secure design review</li>
+          </ul>
+        </div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<section class="section section--field" id="field">
+  <div class="wrap">
+    <header class="section__head">
+      <p class="section__num">04 — Field notes</p>
+      <h2 class="section__title">Off the clock, still on the wire.</h2>
+    </header>
+    <div class="field">
+      <div class="field__text">
+        <p class="field__item"><span class="field__label">AI systems that act</span>Prompt injection, MCP servers, tool permissions. The interesting bugs live at the boundary between the model and everything it is allowed to touch.</p>
+        <p class="field__item"><span class="field__label">Machines that move</span>ESP32, MAVLink, drones, anything with a serial port and a threat model written by someone in a hurry.</p>
+        <p class="field__item"><span class="field__label">Code that ships</span>.NET, React, TypeScript. I build the tools I test with, which is the fastest way to learn how they fail.</p>
+      </div>
+      <figure class="plate plate--small">
+        <img src="/assets/img/plate-court.jpg" width="640" height="482" alt="A wet courtyard between apartment blocks at dusk, cars parked along the kerb." loading="lazy" decoding="async">
+        <figcaption><span>fig. 03</span> courtyard, after rain</figcaption>
+      </figure>
+    </div>
+  </div>
+</section>
