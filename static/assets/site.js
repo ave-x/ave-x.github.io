@@ -1,12 +1,53 @@
 /* ave-x — site.js
-   Four small things: header hairline, scroll reveal, reading progress,
-   and a tag filter that degrades to nothing if it fails. No dependencies. */
+   Five small things: header hairline, scroll reveal, reading progress,
+   a local-time readout, and a tag filter that degrades to nothing if it
+   fails. No dependencies. */
 
 (function () {
   "use strict";
 
   var doc = document.documentElement;
   var reduced = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+
+  /* ---------------------------------------------------------- wall clock */
+  var clocks = document.querySelectorAll("[data-clock]");
+  if (clocks.length) {
+    var fmt = null;
+    /* newer engines label the offset ("GMT+2"); older ones need "short" */
+    try {
+      fmt = new Intl.DateTimeFormat("en-GB", {
+        hour: "2-digit",
+        minute: "2-digit",
+        hour12: false,
+        timeZone: "Africa/Cairo",
+        timeZoneName: "shortOffset",
+      });
+      fmt.format(new Date());
+    } catch (err) {
+      try {
+        fmt = new Intl.DateTimeFormat("en-GB", {
+          hour: "2-digit",
+          minute: "2-digit",
+          hour12: false,
+          timeZone: "Africa/Cairo",
+          timeZoneName: "short",
+        });
+        fmt.format(new Date());
+      } catch (err2) {
+        fmt = null;
+      }
+    }
+    if (fmt) {
+      var setClock = function () {
+        var text = fmt.format(new Date()); /* e.g. "22:41 GMT+2" */
+        clocks.forEach(function (el) {
+          el.textContent = text;
+        });
+      };
+      setClock();
+      window.setInterval(setClock, 30000);
+    }
+  }
 
   /* ---------------------------------------------------------- masthead */
   var masthead = document.querySelector(".masthead");

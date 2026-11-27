@@ -568,6 +568,7 @@ def page(
         FOOTER=footer_html(),
         JSONLD=jsonld(ld or JSONLD_PERSON),
         CSS_HASH=esc(CSS_HASH),
+        JS_HASH=esc(JS_HASH),
         YEAR=str(TODAY.year),
     )
 
@@ -654,10 +655,7 @@ REPOS = [
     ("llm-gateway", "https://github.com/ave-x/llm-gateway", "own"),
     ("skybridge", "https://github.com/ave-x/skybridge", "own"),
     ("daymark", "https://github.com/ave-x/daymark", "own"),
-    ("ave-x.github.io", "https://github.com/ave-x/ave-x.github.io", "this site"),
-    ("huntdeck", "https://github.com/ave-x/huntdeck", "fork"),
-    ("shirudo", "https://github.com/ave-x/shirudo", "fork"),
-    ("agent", "https://github.com/ave-x/agent", "fork"),
+    ("GlexN3t", "https://github.com/ave-x/GlexN3t", "own"),
 ]
 
 
@@ -700,7 +698,7 @@ def build_projects() -> None:
         page(
             path="/projects/",
             title=f"Projects — {SITE['sitename']}",
-            description="Tools, methodology and firmware: an MCP server for offensive workflows, an LLM gateway, a MAVLink companion computer, a testing methodology and a habit tracker.",
+            description="Purple-team tooling, built and tested: offensive web testing, telemetry auditing, detection-rule unit tests, MCP scope auditing, and drone firmware protocol work.",
             main=main,
             active="projects",
             body_class="page-projects",
@@ -1281,10 +1279,11 @@ def check_links() -> list[str]:
 # --------------------------------------------------------------------------
 
 CSS_HASH = ""
+JS_HASH = ""
 
 
 def main() -> int:
-    global CSS_HASH
+    global CSS_HASH, JS_HASH
     ap = argparse.ArgumentParser()
     ap.add_argument("--serve", action="store_true", help="serve site/ after building")
     ap.add_argument("--port", type=int, default=8123)
@@ -1293,6 +1292,8 @@ def main() -> int:
     copy_static()
     css = OUT / "assets" / "site.css"
     CSS_HASH = fingerprint(css) if css.exists() else "dev"
+    js = OUT / "assets" / "site.js"
+    JS_HASH = fingerprint(js) if js.exists() else "dev"
 
     build_home()
     build_projects()

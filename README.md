@@ -105,18 +105,29 @@ before building so canonical links, RSS and sitemap follow.
 - Type: **Newsreader** (display and prose) and **IBM Plex Mono** (labels, meta,
   code). Loaded from Google Fonts; both have local fallbacks. Self-host the
   woff2 files if you want zero third-party requests.
-- Palette: `#0b0a09` warm ground, `#e5b06a` sodium lamp, `#93aec7` dusk,
-  `#ece7db` warm ink. Type carries the design.
-- Each page has one very low-opacity backdrop image (`static/assets/bg/`),
-  fixed, blurred 2px, behind a left-to-right scrim, at 0.24–0.38 opacity. The
-  home page uses the sepia plate; projects uses the night city; writing and
-  contact use the dusk mountains; about/tags use the misty peaks; cheatsheets
-  uses the night sky; 404 uses the moonlit silhouette.
-- The grain is one inline SVG `feTurbulence` layer, not an image dependency.
-- Motion is limited to a 0.75s reveal and a 1px reading-progress bar; both are
-  disabled under `prefers-reduced-motion`.
+- Palette: `#0c0b09` warm ground, `#e5b06a` sodium lamp, `#93aec7` dusk,
+  `#f2ecdd` warm ink. Type carries the design.
+- The "lit desk" atmosphere: a warm lamp glow and a faint 52px plot grid sit
+  fixed behind everything (`body::before`), with one inline SVG `feTurbulence`
+  grain layer on top — no image dependencies.
+- Panels: the record rail, offense/defense lists, facts rail, TOC, contact
+  list, code blocks and the footer CTA are raised instrument surfaces — dark
+  plate, hairline edge, amber corner registration ticks (`--panel*` tokens).
+- Each page has one backdrop image (`static/assets/bg/`), fixed, blurred 2px
+  with a touch of sepia, behind a left-anchored scrim, at 0.32–0.46 opacity.
+  The home page uses the sepia plate; projects uses the night city; writing
+  and contact use the dusk mountains; about/tags use the misty peaks;
+  cheatsheets uses the night sky; 404 uses the moonlit silhouette.
+- The hero carries a live readout row: local Cairo time (`Intl`, updates every
+  30s, degrades to static text if JS or Intl is unavailable) plus a slow lamp
+  breathe and a pulsing signal dot.
+- Motion is limited to a 0.75s reveal (staggered), the lamp breathe, the
+  signal pulse and a 1px reading-progress bar; all disabled under
+  `prefers-reduced-motion`.
 - Every page is static HTML with a JSON-LD block, Open Graph tags, and a
-  hand-written print stylesheet.
+  hand-written print stylesheet (panels print as ruled boxes, not dark
+  plates). `site.css` and `site.js` are cache-busted with a content hash
+  (`?v=<fingerprint>`).
 - Writing tags are faceted: selecting one hides chips that have no matching post.
 
 ## Things to review before publishing
@@ -124,9 +135,10 @@ before building so canonical links, RSS and sitemap follow.
 - The backdrops in `static/assets/bg/` are wallhaven wallpapers. Check each
   wallpaper's licence before publishing; swap the files (same names) if you
   want your own images instead.
-- The projects page lists every public repository under the cards. The MCP
-  server and methodology projects have no public repo yet — add `link` in
-  `content/work.json` when they do.
+- The repositories block on the projects page is a curated list in `build.py`
+  (`REPOS`), not an automatic dump of every public repo — add or remove rows
+  there when your GitHub changes. The MCP server and methodology projects
+  have no public repo yet — add `link` in `content/work.json` when they do.
 - The four posts are starter essays written in the first person from your CV.
   Read them as drafts: they are opinions and methodology, no fabricated
   disclosures or results, but they should sound like you before they go live.

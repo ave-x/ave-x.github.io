@@ -81,19 +81,87 @@
     "body": "#### The problem\n\nA small application where every layer is visible: schema, auth, state and the pieces a framework usually hides.\n\n#### The build\n\nASP.NET Core 8 with EF Core on SQLite, JWT access and refresh tokens, and a React + TypeScript client that renders a year-long heatmap. No component library and no identity provider — the boring parts are the point.\n\n#### What it taught me\n\nWriting authentication by hand teaches you where token handling goes wrong, which is the same lesson from the other side of a pentest. It also makes you much less forgiving of \"we will add rate limiting later\"."
   },
   {
-    "slug": "site",
-    "title": "ave-x.github.io",
-    "meta": "this site · 2026",
+    "slug": "mavwire",
+    "title": "mavwire",
+    "meta": "field · 2026",
     "order": 6,
     "featured": false,
-    "summary": "This portfolio: markdown in, static HTML out, a stdlib-only Python build script that fails on a broken internal link. No framework, no analytics, no build service.",
+    "summary": "A wire-level MAVLink v2 workshop: parse, build, checksum and fuzz drone telemetry frames from the byte up, with the truncation rule receivers actually need.",
+    "tags": [
+      "mavlink",
+      "protocol",
+      "embedded",
+      "drone"
+    ],
+    "link": "",
+    "linkLabel": "",
+    "body": "#### The problem\n\nEvery hand-written MAVLink parser I have read makes the same mistake: it treats the payload length as the struct size. MAVLink v2 truncates payloads at the last non-zero byte, so a frame that legitimately carries zeros is shorter than the message definition — and a naive reader walks past the checksum into garbage, or worse, accepts a frame it should reject.\n\n#### The build\n\nA single stdlib-only Python file. CRC-16/MCRF4XX with a known-answer test, CRC_EXTRA computed from the message definition (name, wire-ordered types and names, array lengths) and verified against the published table — HEARTBEAT is 50, ATTITUDE is 39, GLOBAL_POSITION_INT is 104. The packer applies the truncation rule the way a sender must; the decoder applies the receiver rule (missing trailing bytes are zero). A fuzz corpus ships frames that separate conformant parsers from naive ones.\n\n#### What it taught me\n\nThe spec and the ecosystem disagree in small ways — the generator resolves `uint8_t_mavlink_version` to plain `uint8_t` before the CRC, and nothing warns you. Cross-checking computed values against the canonical table caught my own assumption inside an hour, which is exactly how I want tooling to behave."
+  },
+  {
+    "slug": "authz-diff",
+    "title": "authz-diff",
+    "meta": "tooling · 2026",
+    "order": 7,
+    "featured": false,
+    "summary": "An access-control matrix tester: walks targets × sessions, clusters responses against the privileged baseline, and flags role leaks and object-level BOLA that role-only testing cannot see.",
     "tags": [
       "web",
+      "owasp",
       "tooling",
       "methodology"
     ],
-    "link": "https://github.com/ave-x/ave-x.github.io",
-    "linkLabel": "repository",
-    "body": "#### The problem\n\nPortfolios usually become a stack: a generator, a theme, a plugin for every small thing, and a build service that rots. The writing starts to lose to the maintenance.\n\n#### The build\n\nOne Python file, no dependencies. Markdown and front matter become HTML, tags become pages, the sitemap and RSS are generated, and every internal link is checked before the build exits. CSS and JS are hand-written and versioned by a hash.\n\n#### What it taught me\n\nConstraints are a design tool. Without a component library, every repeating pattern has to be justified, and the page ends up with fewer parts and a clearer hierarchy."
+    "link": "",
+    "linkLabel": "",
+    "body": "#### The problem\n\nAccess-control testing usually stops at \"does the admin endpoint 403 for a user?\". The leaks that matter hide in soft denials (a 200 with filtered text), and in object ownership — bob reading alice's order behind a perfect role matrix.\n\n#### The build\n\nGive it sessions (tokens, roles, identities), targets, and who should see what. It requests the full matrix, classifies every response differentially — status, length, body hash, similarity to the admin baseline — and reports two kinds of leaks: role-level, where a lower-privileged session receives privileged-shaped data, and object-level (BOLA), where a session receives an object owned by someone else. Exit code 1 on leaks makes it a regression gate in CI.\n\n#### What it taught me\n\nBuilding the tool taught me to guard the tool: requests are allowlisted per host, redirects are never followed (a 3xx cannot carry session headers anywhere), and the plan must carry a written authorization acknowledgement. A tester that can be pointed anywhere is itself a finding."
+  },
+  {
+    "slug": "loggap",
+    "title": "loggap",
+    "meta": "detection · 2026",
+    "order": 8,
+    "featured": false,
+    "summary": "A telemetry gap scanner: scores a JSONL log sample against the questions an investigator will ask, and replays attack transcripts to say, per step, whether the logs can prove what happened.",
+    "tags": [
+      "detection",
+      "logging",
+      "web",
+      "methodology"
+    ],
+    "link": "",
+    "linkLabel": "",
+    "body": "#### The problem\n\n\"What your logs miss when I exploit your app\" is easy to write and hard to run against a real pipeline. Engineers don't need another essay — they need an answer to: after an incident, can our logs prove what happened?\n\n#### The build\n\nFeed it a JSONL sample. Seven checks — decisions recorded, failure visibility, correlation ids, subject identity, silent truncation at constant field lengths, source context, timestamp quality — each naming what an investigator cannot answer without it, and the cheapest fix. A scenario replay correlates request ids through the sample and answers per step: not in logs, provable, or present-but-not-provable (missing: decision).\n\n#### What it taught me\n\nThe truncation check is my favourite: a string field at exactly 64/128/256 characters across events is the fingerprint of a logging library quietly cutting the interesting bytes. It found the gap in my own demo fixture before it found anything else."
+  },
+  {
+    "slug": "rulegym",
+    "title": "rulegym",
+    "meta": "detection · 2026",
+    "order": 9,
+    "featured": false,
+    "summary": "Unit tests for detection rules: runs a small Sigma-flavoured DSL against recorded event streams with expected hit counts, so a rule that drifts fails the build like a test.",
+    "tags": [
+      "detection",
+      "sigma",
+      "tooling"
+    ],
+    "link": "",
+    "linkLabel": "",
+    "body": "#### The problem\n\nDetection rules rot silently: the telemetry changes underneath, phrasing drifts, and nobody notices until the alert that mattered never fired. Rules are code without tests.\n\n#### The build\n\nA deliberately small rule DSL — field matchers (contains, regex, in, threshold, exists) over event streams, plus threshold aggregation (N distinct values per key inside a window, the password-spray shape). Each rule runs against attack and benign scenarios with expected hit counts; verdicts read like a test suite: MISS means the attack walked past, FP means the rule cries wolf. Exit 0 only when every expectation holds, so the pack runs in CI.\n\n#### What it taught me\n\nMy own demo rule tripped on \"what is my system prompt length limit\" — a benign question about prompts matching a prompt-injection regex. That false positive is now part of the tool's tests: the benign scenario exists to catch exactly this drift."
+  },
+  {
+    "slug": "mcp-scope",
+    "title": "mcp-scope",
+    "meta": "ai security · 2026",
+    "order": 10,
+    "featured": false,
+    "summary": "A static scope auditor for MCP servers: audits tool manifests for command execution on free-form strings, unconstrained paths and egress, poisoned descriptions, and one-hop exfil paths — before an agent ever runs.",
+    "tags": [
+      "mcp",
+      "ai",
+      "tooling",
+      "detection"
+    ],
+    "link": "",
+    "linkLabel": "",
+    "body": "#### The problem\n\nAn agent is only as bounded as its tool surface, and the tool surface is a JSON manifest. The dangerous parts are visible statically: a shell tool taking free-form strings, a path parameter with no pattern, a fetch tool the model aims anywhere, a description that whispers instructions at the model.\n\n#### The build\n\nTen checks over the manifest — command execution, filesystem and network constraints, tool-poisoning phrasing, missing annotations, read+write concentration, missing input schemas, and the cross-tool read-then-exfiltrate path. A parameter counts as constrained when it declares an enum, pattern or const — what a reviewer checks by eye, encoded. Exit 1 on critical/high makes it the review gate for every manifest change.\n\n#### What it taught me\n\nMy first draft flagged a search tool's free-form query as \"network egress\" — wrong: a query string is content, not a destination. Splitting destination parameters (high) from content parameters (info) made the auditor honest instead of noisy, which is the difference between a tool people run and one they mute."
   }
 ]
