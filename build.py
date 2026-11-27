@@ -656,6 +656,11 @@ REPOS = [
     ("skybridge", "https://github.com/ave-x/skybridge", "own"),
     ("daymark", "https://github.com/ave-x/daymark", "own"),
     ("GlexN3t", "https://github.com/ave-x/GlexN3t", "own"),
+    ("mavwire", "https://github.com/ave-x/mavwire", "own"),
+    ("authz-diff", "https://github.com/ave-x/authz-diff", "own"),
+    ("loggap", "https://github.com/ave-x/loggap", "own"),
+    ("rulegym", "https://github.com/ave-x/rulegym", "own"),
+    ("mcp-scope", "https://github.com/ave-x/mcp-scope", "own"),
 ]
 
 
