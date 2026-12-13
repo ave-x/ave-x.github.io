@@ -1,6 +1,6 @@
 {
   "name": "Abdelrahman Khaled",
-  "handle": "ave-x",
+  "handle": "avex",
   "role": "Purple Team Security Engineer",
   "tagline": "Attack, detect, explain.",
   "description": "Purple team security engineer working both sides of the table: offensive testing across web, API, Active Directory, Android and AI systems, and the detection engineering that should have caught it.",
@@ -66,5 +66,5 @@
       "radio"
     ]
   },
-  "sitename": "ave-x hacks stuff"
+  "sitename": "avex hacks stuff"
 }

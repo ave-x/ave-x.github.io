@@ -425,7 +425,7 @@ def nav_html(active: str) -> str:
         ("projects", "Research", "/projects/"),
         ("writing", "Analysis", "/writing/"),
         ("cheatsheets", "CTF Writeups", "/cheatsheets/"),
-        ("about", "Others", "/about/"),
+        ("others", "Others", "/others/"),
     ]
     parts = []
     for key, label, href in items:
@@ -460,7 +460,8 @@ def footer_html() -> str:
                 ("Analysis", "/writing/"),
                 ("CTF Writeups", "/cheatsheets/"),
                 ("Tags", "/tags/"),
-                ("Others", "/about/"),
+                ("Others", "/others/"),
+                ("About", "/about/"),
                 ("Contact", "/contact/"),
             ],
         ),
@@ -1056,10 +1057,25 @@ def build_about() -> None:
         page(
             path="/about/",
             title=f"About — {SITE['sitename']}",
-            description="Abdelrahman Khaled (ave-x) — purple team security engineer: offensive testing across web, API, Active Directory, Android and AI systems, plus detection engineering.",
+            description="Abdelrahman Khaled (avex) — purple team security engineer: offensive testing across web, API, Active Directory, Android and AI systems, plus detection engineering.",
             main=main,
             active="about",
             body_class="page-about",
+        ),
+    )
+
+
+def build_others() -> None:
+    main = render("others.html")
+    write(
+        OUT / "others" / "index.html",
+        page(
+            path="/others/",
+            title=f"Others — {SITE['sitename']}",
+            description="Others — avex.",
+            main=main,
+            active="others",
+            body_class="page-others",
         ),
     )
 
@@ -1170,6 +1186,7 @@ def build_sitemap() -> None:
         ("/writing/", TODAY),
         ("/cheatsheets/", TODAY),
         ("/tags/", TODAY),
+        ("/others/", TODAY),
         ("/about/", TODAY),
         ("/contact/", TODAY),
     ]
@@ -1307,6 +1324,7 @@ def main() -> int:
     build_posts()
     build_tags()
     build_about()
+    build_others()
     build_contact()
     build_404()
     build_redirects()
