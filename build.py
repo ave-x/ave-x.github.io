@@ -422,11 +422,10 @@ def render(template: str, **values) -> str:
 def nav_html(active: str) -> str:
     items = [
         ("home", "Home", "/"),
-        ("projects", "Projects", "/projects/"),
-        ("writing", "Writing", "/writing/"),
-        ("cheatsheets", "Cheatsheets", "/cheatsheets/"),
-        ("about", "About", "/about/"),
-        ("contact", "Contact", "/contact/"),
+        ("projects", "Research", "/projects/"),
+        ("writing", "Analysis", "/writing/"),
+        ("cheatsheets", "CTF Writeups", "/cheatsheets/"),
+        ("about", "Others", "/about/"),
     ]
     parts = []
     for key, label, href in items:
@@ -457,11 +456,12 @@ def footer_html() -> str:
         (
             "Index",
             [
-                ("Projects", "/projects/"),
-                ("Writing", "/writing/"),
-                ("Cheatsheets", "/cheatsheets/"),
+                ("Research", "/projects/"),
+                ("Analysis", "/writing/"),
+                ("CTF Writeups", "/cheatsheets/"),
                 ("Tags", "/tags/"),
-                ("About", "/about/"),
+                ("Others", "/about/"),
+                ("Contact", "/contact/"),
             ],
         ),
         (
@@ -702,7 +702,7 @@ def build_projects() -> None:
         OUT / "projects" / "index.html",
         page(
             path="/projects/",
-            title=f"Projects — {SITE['sitename']}",
+            title=f"Research — {SITE['sitename']}",
             description="Purple-team tooling, built and tested: offensive web testing, telemetry auditing, detection-rule unit tests, MCP scope auditing, and drone firmware protocol work.",
             main=main,
             active="projects",
@@ -742,7 +742,7 @@ def build_writing() -> None:
         OUT / "writing" / "index.html",
         page(
             path="/writing/",
-            title=f"Writing — {SITE['sitename']}",
+            title=f"Analysis — {SITE['sitename']}",
             description="Notes on offensive testing, detection engineering, AI systems and the hardware in between.",
             main=main,
             active="writing",
@@ -844,7 +844,7 @@ def build_cheatsheets() -> None:
         OUT / "cheatsheets" / "index.html",
         page(
             path="/cheatsheets/",
-            title=f"Cheatsheets — {SITE['sitename']}",
+            title=f"CTF Writeups — {SITE['sitename']}",
             description="Desk references for testing and detection: authorization logging, MCP server review, MAVLink v2 frames.",
             main=main,
             active="cheatsheets",
