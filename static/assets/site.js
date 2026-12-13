@@ -146,7 +146,7 @@
       });
     });
 
-    /* a chip can be linked from elsewhere: /writing/#llm */
+    /* a chip can be linked from elsewhere: /analysis/#llm */
     var hash = window.location.hash.replace("#", "");
     if (hash) {
       var match = document.querySelector('.chip[data-tag="' + hash + '"]');

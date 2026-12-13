@@ -43,4 +43,4 @@ If you are reporting a vulnerability in something I run, email [abdelrahmanomar7
 
 The same address is the right place to send a scope, a contract, or a question about an assessment. I do not test systems without written authorisation: a signed scope, a programme policy, or an explicit written go-ahead.
 
-If you want to judge the work rather than the page, start with [What your logs miss](/writing/what-your-logs-miss/) or read the [code](https://github.com/ave-x).
+If you want to judge the work rather than the page, start with [What your logs miss](/analysis/what-your-logs-miss/) or read the [code](https://github.com/ave-x).

@@ -322,7 +322,7 @@ class Post:
         words = len(re.findall(r"\S+", re.sub(r"<[^>]+>", " ", self.body_html)))
         self.words = words
         self.minutes = max(1, math.ceil(words / 230))
-        self.url = f"/writing/{self.slug}/"
+        self.url = f"/analysis/{self.slug}/"
 
 
 POSTS = sorted(
@@ -347,7 +347,7 @@ class Sheet:
         self.body_html, self.headings = md_to_html(body)
         words = len(re.findall(r"\S+", re.sub(r"<[^>]+>", " ", self.body_html)))
         self.minutes = max(1, math.ceil(words / 230))
-        self.url = f"/cheatsheets/{self.slug}/"
+        self.url = f"/ctf-writeups/{self.slug}/"
 
 
 SHEETS = sorted(
@@ -362,7 +362,7 @@ for item in WORK:
     body_html = re.sub(r" id=\"[^\"]+\"", "", body_html)
     body_html = re.sub(r'<a class="h-anchor"[^>]*>#</a>', "", body_html)
     item["body_html"] = body_html
-    item["anchor"] = f"/work/#{item['slug']}"
+    item["anchor"] = f"/research/#{item['slug']}"
 
 TAG_INDEX: dict[str, list[Post]] = {}
 for post in PUBLISHED:
@@ -422,9 +422,9 @@ def render(template: str, **values) -> str:
 def nav_html(active: str) -> str:
     items = [
         ("home", "Home", "/"),
-        ("projects", "Research", "/projects/"),
-        ("writing", "Analysis", "/writing/"),
-        ("cheatsheets", "CTF Writeups", "/cheatsheets/"),
+        ("projects", "Research", "/research/"),
+        ("writing", "Analysis", "/analysis/"),
+        ("cheatsheets", "CTF Writeups", "/ctf-writeups/"),
         ("others", "Others", "/others/"),
     ]
     parts = []
@@ -456,9 +456,9 @@ def footer_html() -> str:
         (
             "Index",
             [
-                ("Research", "/projects/"),
-                ("Analysis", "/writing/"),
-                ("CTF Writeups", "/cheatsheets/"),
+                ("Research", "/research/"),
+                ("Analysis", "/analysis/"),
+                ("CTF Writeups", "/ctf-writeups/"),
                 ("Tags", "/tags/"),
                 ("Others", "/others/"),
                 ("About", "/about/"),
@@ -700,9 +700,9 @@ def build_projects() -> None:
         COUNT=str(len(WORK)),
     )
     write(
-        OUT / "projects" / "index.html",
+        OUT / "research" / "index.html",
         page(
-            path="/projects/",
+            path="/research/",
             title=f"Research — {SITE['sitename']}",
             description="Purple-team tooling, built and tested: offensive web testing, telemetry auditing, detection-rule unit tests, MCP scope auditing, and drone firmware protocol work.",
             main=main,
@@ -740,9 +740,9 @@ def build_writing() -> None:
         FILTERS=filters,
     )
     write(
-        OUT / "writing" / "index.html",
+        OUT / "analysis" / "index.html",
         page(
-            path="/writing/",
+            path="/analysis/",
             title=f"Analysis — {SITE['sitename']}",
             description="Notes on offensive testing, detection engineering, AI systems and the hardware in between.",
             main=main,
@@ -842,9 +842,9 @@ def build_cheatsheets() -> None:
     rows = "".join(render_sheet_row(sheet) for sheet in SHEETS)
     main = render("cheatsheets.html", ROWS=rows)
     write(
-        OUT / "cheatsheets" / "index.html",
+        OUT / "ctf-writeups" / "index.html",
         page(
-            path="/cheatsheets/",
+            path="/ctf-writeups/",
             title=f"CTF Writeups — {SITE['sitename']}",
             description="Desk references for testing and detection: authorization logging, MCP server review, MAVLink v2 frames.",
             main=main,
@@ -968,7 +968,7 @@ def build_tags() -> None:
                 for i, project in enumerate(projects, start=1)
             )
             project_html = (
-                '<h2 class="tag-sub">Projects</h2><div class="list">'
+                '<h2 class="tag-sub">Research</h2><div class="list">'
                 + proj_rows
                 + "</div>"
             )
@@ -977,7 +977,7 @@ def build_tags() -> None:
         if sheets:
             sheet_rows = "".join(render_sheet_row(sheet) for sheet in sheets)
             sheet_html = (
-                '<h2 class="tag-sub">Cheatsheets</h2><div class="list">'
+                '<h2 class="tag-sub">CTF Writeups</h2><div class="list">'
                 + sheet_rows
                 + "</div>"
             )
@@ -985,7 +985,7 @@ def build_tags() -> None:
         post_html = ""
         if post_rows:
             post_html = (
-                '<h2 class="tag-sub">Writing</h2><div class="list">' + post_rows + "</div>"
+                '<h2 class="tag-sub">Analysis</h2><div class="list">' + post_rows + "</div>"
             )
 
         main = render(
@@ -1001,7 +1001,7 @@ def build_tags() -> None:
             page(
                 path=f"/tags/{tag}/",
                 title=f"{tag_label(tag)} — {SITE['sitename']}",
-                description=f"Writing and projects tagged {tag_label(tag)}.",
+                description=f"Analysis and research tagged {tag_label(tag)}.",
                 main=main,
                 active="tags",
             ),
@@ -1131,12 +1131,22 @@ def build_404() -> None:
 
 def build_redirects() -> None:
     redirects = {
-        "work": "/projects/",
-        "work/": "/projects/",
-        "blog": "/writing/",
-        "blog/hello-world.html": "/writing/",
-        "blog/": "/writing/",
+        "work": "/research/",
+        "work/": "/research/",
+        "blog": "/analysis/",
+        "blog/hello-world.html": "/analysis/",
+        "blog/": "/analysis/",
+        "projects": "/research/",
+        "projects/": "/research/",
+        "writing": "/analysis/",
+        "writing/": "/analysis/",
+        "cheatsheets": "/ctf-writeups/",
+        "cheatsheets/": "/ctf-writeups/",
     }
+    for post in PUBLISHED:
+        redirects[f"writing/{post.slug}"] = f"/analysis/{post.slug}/"
+    for sheet in SHEETS:
+        redirects[f"cheatsheets/{sheet.slug}"] = f"/ctf-writeups/{sheet.slug}/"
     for src, dest in redirects.items():
         target = OUT / (src if src.endswith(".html") else src + "/index.html")
         write(
@@ -1166,8 +1176,8 @@ def build_feed() -> None:
     feed = f"""<?xml version="1.0" encoding="utf-8"?>
 <rss version="2.0" xmlns:content="http://purl.org/rss/1.0/modules/content/" xmlns:atom="http://www.w3.org/2005/Atom">
 <channel>
-  <title>{esc(SITE['name'])} — writing</title>
-  <link>{SITE['url'].rstrip('/')}/writing/</link>
+  <title>{esc(SITE['name'])} — analysis</title>
+  <link>{SITE['url'].rstrip('/')}/analysis/</link>
   <description>{esc(SITE['description'])}</description>
   <language>en</language>
   <lastBuildDate>{format_datetime(dt.datetime.now(dt.timezone.utc))}</lastBuildDate>
@@ -1182,9 +1192,9 @@ def build_feed() -> None:
 def build_sitemap() -> None:
     urls = [
         ("/", TODAY),
-        ("/projects/", TODAY),
-        ("/writing/", TODAY),
-        ("/cheatsheets/", TODAY),
+        ("/research/", TODAY),
+        ("/analysis/", TODAY),
+        ("/ctf-writeups/", TODAY),
         ("/tags/", TODAY),
         ("/others/", TODAY),
         ("/about/", TODAY),
