@@ -2855,3 +2855,279 @@ body.page-404 .backdrop {
   text-transform: uppercase;
   color: var(--faint);
 }
+
+/* =====================================================================
+   v2 broadsheet — layout pass.
+   Newspaper banner header, double-ruled page frame, sections as framed
+   sheets with lettered entries, rows as cards. Photo backdrops dropped:
+   flat stained paper instead (also means those images never download).
+   ===================================================================== */
+body {
+  background: #0a0805;
+}
+
+body::before {
+  background:
+    radial-gradient(1100px 700px at 18% -8%, rgba(196, 154, 74, 0.1), transparent 70%),
+    radial-gradient(900px 600px at 88% 22%, rgba(148, 160, 119, 0.05), transparent 70%),
+    radial-gradient(130% 100% at 50% 42%, transparent 50%, rgba(0, 0, 0, 0.5) 100%),
+    repeating-linear-gradient(0deg, var(--grid) 0 1px, transparent 1px 52px),
+    repeating-linear-gradient(90deg, var(--grid) 0 1px, transparent 1px 52px);
+}
+
+body::after {
+  opacity: 0.3;
+}
+
+.backdrop {
+  display: none;
+}
+
+.page-frame {
+  position: fixed;
+  inset: 10px;
+  border: 1px solid var(--line-2);
+  outline: 1px solid var(--line);
+  outline-offset: 3px;
+  pointer-events: none;
+  z-index: 65;
+}
+
+/* masthead becomes a newspaper banner */
+.masthead {
+  position: relative;
+  border-bottom: 4px double var(--line-2);
+  background: transparent;
+}
+
+.masthead.is-scrolled {
+  background: transparent;
+  backdrop-filter: none;
+  -webkit-backdrop-filter: none;
+}
+
+.masthead__in {
+  flex-direction: column;
+  align-items: center;
+  gap: 0.9rem;
+  height: auto;
+  padding: 1.7rem 0 1.15rem;
+}
+
+.wm__lock {
+  align-items: center;
+  text-align: center;
+}
+
+.wm__name {
+  font-size: 2.2rem;
+  line-height: 1;
+}
+
+.wm__sub {
+  font-size: 0.55rem;
+  letter-spacing: 0.34em;
+  margin-top: 0.45rem;
+}
+
+.wm__lamp {
+  display: none;
+}
+
+.nav {
+  border-top: 1px solid var(--line);
+  padding-top: 0.85rem;
+  width: min(100%, 44rem);
+  justify-content: center;
+}
+
+/* hero becomes a centered front page */
+.hero {
+  grid-template-columns: minmax(0, 1fr);
+  min-height: 0;
+  text-align: center;
+  gap: 2.75rem;
+  padding-bottom: clamp(2.5rem, 5vh, 4rem);
+}
+
+.hero__text {
+  align-items: center;
+  padding: clamp(2.75rem, 6vh, 4.5rem) var(--gutter) 0;
+}
+
+.hero .kicker {
+  justify-content: center;
+}
+
+.hero__name {
+  font-size: clamp(3.2rem, 8vw, 6.6rem);
+}
+
+.hero__lede {
+  margin-inline: auto;
+}
+
+.hero__links {
+  justify-content: center;
+}
+
+/* duplicate clock readout removed; the record card keeps the live one */
+.hero__signal {
+  display: none;
+}
+
+/* record becomes a wide ticket strip under the hero */
+.record {
+  margin: 0 var(--pad-x);
+  transform: rotate(-0.5deg);
+  text-align: left;
+}
+
+.record__list {
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  gap: 0;
+  padding-top: 0.9rem;
+}
+
+.record__list > div {
+  grid-template-columns: minmax(0, 1fr);
+  gap: 0.35rem;
+  border-top: 0;
+  border-left: 1px dashed rgba(236, 227, 205, 0.12);
+  padding: 0.2rem 1.1rem 0.5rem;
+}
+
+.record__list > div:first-child {
+  border-left: 0;
+  padding-left: 0;
+}
+
+.record__list dt {
+  padding-top: 0;
+}
+
+/* sections become framed broadsheet sheets, headed A. B. C. ... */
+.section .wrap {
+  border: 1px solid var(--line-2);
+  background: linear-gradient(180deg, rgba(236, 227, 205, 0.035), rgba(0, 0, 0, 0.22));
+  box-shadow: 0 24px 48px rgba(0, 0, 0, 0.35);
+  padding: clamp(1.5rem, 3vw, 2.5rem);
+}
+
+.section__head {
+  grid-template-columns: auto minmax(0, 1fr);
+  border-bottom: 3px double var(--line-2);
+  padding-bottom: 1.25rem;
+}
+
+.section__num {
+  font-family: var(--display);
+  font-style: italic;
+  font-size: 1.65rem;
+  letter-spacing: 0;
+  text-transform: none;
+  color: var(--amber);
+  padding-top: 0.15rem;
+}
+
+.section__num::before {
+  display: none;
+}
+
+/* ruled rows become separate entries */
+.list {
+  border-top: 0;
+  display: grid;
+  gap: 0.9rem;
+}
+
+.row,
+.postrow,
+.sheetrow {
+  border: 1px solid var(--line);
+  background: rgba(13, 11, 7, 0.55);
+  padding: 1.35rem 1.5rem;
+}
+
+.row:hover,
+.postrow:hover,
+.sheetrow:hover {
+  background: rgba(196, 154, 74, 0.06);
+  border-bottom-color: rgba(196, 154, 74, 0.4);
+}
+
+.row::after {
+  top: 1.4rem;
+  right: 1.4rem;
+}
+
+.colophon {
+  border-top: 4px double var(--line-2);
+}
+
+@media (max-width: 860px) {
+  .page-frame {
+    inset: 6px;
+  }
+
+  .masthead__in {
+    padding: 1.25rem 0 1rem;
+  }
+
+  .wm__name {
+    font-size: 1.75rem;
+  }
+
+  .nav {
+    flex-wrap: wrap;
+    gap: 1.1rem;
+  }
+
+  .section .wrap {
+    padding: 1.25rem;
+  }
+
+  .section__head {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 0.4rem;
+  }
+
+  .row,
+  .postrow,
+  .sheetrow {
+    padding: 1.1rem 1.15rem;
+  }
+
+  .record__list {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    row-gap: 1.1rem;
+  }
+
+  .record__list > div {
+    border-left: 1px dashed rgba(236, 227, 205, 0.12);
+    padding: 0.2rem 1rem 0.3rem;
+  }
+
+  .record__list > div:first-child {
+    border-left: 0;
+    padding-left: 0;
+  }
+}
+
+@media (max-width: 560px) {
+  .record__list {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .record__list > div {
+    border-left: 0;
+    border-top: 1px dashed rgba(236, 227, 205, 0.12);
+    padding: 0.7rem 0 0.4rem;
+  }
+
+  .record__list > div:first-child {
+    border-top: 0;
+    padding-top: 0.2rem;
+  }
+}
