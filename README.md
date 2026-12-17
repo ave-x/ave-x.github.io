@@ -102,8 +102,8 @@ before building so canonical links, RSS and sitemap follow.
 
 ## Design notes
 
-- Type: **Newsreader** (display and prose) and **IBM Plex Mono** (labels, meta,
-  code). Loaded from Google Fonts; both have local fallbacks. Self-host the
+- Type: **Google Sans Code** for everything (display, prose, labels, meta,
+  code). Loaded from Google Fonts; has local monospace fallbacks. Self-host the
   woff2 files if you want zero third-party requests.
 - Palette: `#0c0b09` warm ground, `#e5b06a` sodium lamp, `#93aec7` dusk,
   `#f2ecdd` warm ink. Type carries the design.

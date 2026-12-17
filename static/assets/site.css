@@ -2,8 +2,8 @@
    ave-x — site.css
    An editorial dossier for someone who reads logs for fun.
    Hand-written. No framework, no utility soup, no gradients pretending to be
-   "depth". Two typefaces, one accent taken from a sodium lamp, one cold blue
-   taken from a courtyard at dusk.
+   "depth". One typeface (Google Sans Code), one accent taken from a sodium
+   lamp, one cold blue taken from a courtyard at dusk.
    ========================================================================= */
 
 /* ---------------------------------------------------------------- tokens */
@@ -42,11 +42,11 @@
   --grid: rgba(236, 227, 205, 0.026);
   --tick: rgba(196, 154, 74, 0.5);
 
-  --display: "Fraunces", "Iowan Old Style", "Palatino Linotype", Palatino,
-    Georgia, "Times New Roman", serif;
-  --serif: "Newsreader", "Iowan Old Style", "Palatino Linotype", Palatino,
-    Georgia, "Times New Roman", serif;
-  --mono: "IBM Plex Mono", ui-monospace, SFMono-Regular, Menlo, Consolas,
+  --display: "Google Sans Code", ui-monospace, SFMono-Regular, Menlo, Consolas,
+    "Liberation Mono", monospace;
+  --serif: "Google Sans Code", ui-monospace, SFMono-Regular, Menlo, Consolas,
+    "Liberation Mono", monospace;
+  --mono: "Google Sans Code", ui-monospace, SFMono-Regular, Menlo, Consolas,
     "Liberation Mono", monospace;
 
   --wrap: 1200px;
