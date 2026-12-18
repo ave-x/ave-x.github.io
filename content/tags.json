@@ -1,0 +1,103 @@
+{
+  "kicker": "Index",
+  "title": "Tags.",
+  "lede": "Everything on the site, sorted by what it is about rather than when it was written. Offense, defense, and the hardware shelf — which is the whole point of keeping both halves in one place.",
+  "groups": [
+    {
+      "id": "offense",
+      "title": "Offense",
+      "desc": "attack surfaces and testing",
+      "tags": [
+        {
+          "key": "ai",
+          "label": "AI"
+        },
+        {
+          "key": "llm",
+          "label": "LLM"
+        },
+        {
+          "key": "mcp",
+          "label": "MCP"
+        },
+        {
+          "key": "methodology",
+          "label": "methodology"
+        },
+        {
+          "key": "owasp",
+          "label": "OWASP"
+        },
+        {
+          "key": "tooling",
+          "label": "tooling"
+        },
+        {
+          "key": "web",
+          "label": "web"
+        }
+      ]
+    },
+    {
+      "id": "defense",
+      "title": "Defense",
+      "desc": "detection, response and hardening",
+      "tags": [
+        {
+          "key": "detection",
+          "label": "Detection"
+        },
+        {
+          "key": "logging",
+          "label": "logging"
+        },
+        {
+          "key": "sigma",
+          "label": "Sigma"
+        }
+      ]
+    },
+    {
+      "id": "field",
+      "title": "Field",
+      "desc": "hardware, protocols, embedded",
+      "tags": [
+        {
+          "key": "drone",
+          "label": "drone"
+        },
+        {
+          "key": "embedded",
+          "label": "embedded"
+        },
+        {
+          "key": "esp32",
+          "label": "ESP32"
+        },
+        {
+          "key": "mavlink",
+          "label": "MAVLink"
+        },
+        {
+          "key": "protocol",
+          "label": "protocol"
+        }
+      ]
+    },
+    {
+      "id": "other",
+      "title": "Other",
+      "desc": "everything else",
+      "tags": [
+        {
+          "key": "dotnet",
+          "label": ".NET"
+        },
+        {
+          "key": "privacy",
+          "label": "privacy"
+        }
+      ]
+    }
+  ]
+}

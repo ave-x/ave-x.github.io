@@ -2,143 +2,66 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
+<title>ave-x — social card source</title>
 <style>
-  @import url("https://fonts.googleapis.com/css2?family=Google+Sans+Code:ital,wght@0,300..800;1,300..800&display=swap");
-
-  * { margin: 0; padding: 0; box-sizing: border-box; }
-  html, body { width: 1200px; height: 630px; }
+  :root {
+    --paper: #f5f1e8;
+    --ink: #191712;
+    --ink-2: #3d392f;
+    --muted: #6b6353;
+    --rule: #d8d0be;
+    --rule-2: #bcb29b;
+    --accent: #a8341b;
+    --serif: "Adwaita Mono", "DejaVu Sans Mono", "Liberation Mono", ui-monospace, "SF Mono", Menlo, Consolas, monospace;
+    --sans: var(--serif);
+  }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; width: 1200px; height: 630px; overflow: hidden; }
   body {
-    background: #0a0b0a;
-    color: #ece7db;
-    font-family: "Google Sans Code", ui-monospace, monospace;
+    background: var(--paper);
+    color: var(--ink);
+    font-family: var(--serif);
+    border-top: 8px solid var(--ink);
+    padding: 54px 64px 0;
     position: relative;
-    overflow: hidden;
   }
-
-  .glow {
-    position: absolute; inset: 0;
-    background: radial-gradient(680px 380px at 12% -14%, rgba(229,176,106,.11), transparent 68%),
-                radial-gradient(520px 320px at 96% 118%, rgba(147,174,199,.06), transparent 70%);
+  .brand { display: flex; align-items: center; gap: 18px; }
+  .brand img { width: 52px; height: 52px; display: block; }
+  .brand b { font-size: 36px; font-weight: 700; letter-spacing: -0.03em; }
+  .brand span {
+    font-family: var(--sans); font-size: 14px; font-weight: 700;
+    letter-spacing: 0.12em; text-transform: uppercase; color: var(--muted); padding-top: 8px;
   }
-
-  .grain {
-    position: absolute; inset: 0; z-index: 5; pointer-events: none; opacity: .32;
-    mix-blend-mode: overlay;
-    background-image: url("data:image/svg+xml;charset=utf-8,%3Csvg xmlns='http://www.w3.org/2000/svg' width='220' height='220'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.82' numOctaves='3' stitchTiles='stitch'/%3E%3CfeColorMatrix type='saturate' values='0'/%3E%3C/filter%3E%3Crect width='220' height='220' filter='url(%23n)' opacity='0.42'/%3E%3C/svg%3E");
+  .kicker {
+    display: flex; align-items: center; gap: 14px; margin-top: 58px;
+    font-family: var(--sans); font-size: 14px; font-weight: 700;
+    letter-spacing: 0.1em; text-transform: uppercase; color: var(--muted);
   }
-
-  .frame {
-    position: relative; z-index: 2;
-    height: 100%;
-    padding: 54px 64px 44px;
-    display: flex; flex-direction: column; justify-content: space-between;
-  }
-
-  .main {
-    display: grid;
-    grid-template-columns: minmax(0, 1fr) 330px;
-    gap: 54px;
-    align-items: center;
-    flex: 1;
-    padding-bottom: 26px;
-  }
-
-  .rail {
-    border-top: 1px solid rgba(236,231,219,.28);
-    border-bottom: 1px solid rgba(236,231,219,.12);
-    align-self: center;
-  }
-
-  .rail > div {
-    display: grid;
-    grid-template-columns: 82px minmax(0, 1fr);
-    gap: 14px;
-    padding: 13px 0;
-    border-top: 1px solid rgba(236,231,219,.12);
-  }
-
-  .rail > div:first-child { border-top: 0; }
-
-  .rail span {
-    font-family: "Google Sans Code", ui-monospace, monospace;
-    font-size: 10.5px;
-    letter-spacing: .16em;
-    text-transform: uppercase;
-    color: #6a665c;
-    padding-top: 3px;
-  }
-
-  .rail b {
-    font-family: "Google Sans Code", ui-monospace, monospace;
-    font-weight: 400;
-    font-size: 16.5px;
-    line-height: 1.32;
-    color: #cdc7b9;
-  }
-
-  .top {
-    display: flex; align-items: center; justify-content: space-between;
-    font-family: "Google Sans Code", ui-monospace, monospace;
-    font-size: 12.5px; letter-spacing: .2em; text-transform: uppercase;
-    color: #8d897d;
-  }
-
-  .top .left { display: flex; align-items: center; gap: 12px; }
-
-  .lamp {
-    width: 7px; height: 7px; background: #e5b06a;
-    box-shadow: 0 0 14px rgba(229,176,106,.7);
-  }
-
+  .kicker::before { content: ""; width: 40px; height: 2px; background: var(--accent); }
   h1 {
-    font-size: 96px; line-height: .92; font-weight: 300;
-    letter-spacing: -.038em; margin-top: 26px;
+    margin: 26px 0 0; font-size: 92px; line-height: 1.02; font-weight: 700; letter-spacing: -0.045em;
   }
-
-  h1 em { font-style: italic; color: #cdc7b9; display: block; }
-
+  h1 em { font-style: italic; }
   .lede {
-    margin-top: 22px; max-width: 21em;
-    font-size: 20px; line-height: 1.42; color: #cdc7b9;
+    margin: 30px 0 0; max-width: 46ch; font-size: 23px; line-height: 1.5; color: var(--ink-2);
   }
-
-  .bottom {
-    border-top: 1px solid rgba(236,231,219,.16);
-    padding-top: 16px;
-    display: flex; align-items: baseline; justify-content: space-between; gap: 28px;
-    font-family: "Google Sans Code", ui-monospace, monospace;
-    font-size: 12px; letter-spacing: .1em; color: #6a665c;
+  .foot {
+    position: absolute; left: 64px; right: 64px; bottom: 40px;
+    display: flex; justify-content: space-between; align-items: baseline;
+    padding-top: 16px; border-top: 1px solid var(--rule);
+    font-family: var(--sans); font-size: 13px; font-weight: 700;
+    letter-spacing: 0.09em; text-transform: uppercase; color: var(--muted);
   }
-
-  .bottom b { color: #cdc7b9; font-weight: 400; }
 </style>
 </head>
 <body>
-  <div class="glow"></div>
-  <div class="frame">
-    <div>
-      <div class="top">
-        <span class="left"><span class="lamp"></span>Purple team · security engineering</span>
-        <span>2024 — 26</span>
-      </div>
-      <div class="main">
-        <div>
-          <h1>Abdelrahman <em>Khaled</em></h1>
-          <p class="lede">Offensive testing and detection engineering — the test that proves it, and the telemetry that keeps it fixed.</p>
-        </div>
-        <div class="rail">
-          <div><span>Focus</span><b>Detection engineering, application security</b></div>
-          <div><span>Surface</span><b>Web · API · Active Directory · Android · LLM</b></div>
-          <div><span>Certs</span><b>CRTP · eMAPT — in progress</b></div>
-        </div>
-      </div>
-    </div>
-    <div class="bottom">
-      <span><b>ave-x.github.io</b></span>
-      <span>Projects · Writing · Cheatsheets</span>
-      <span>Beni Suef, EG</span>
-    </div>
+  <div class="brand">
+    <img src="../static/assets/logo-knight.png" alt="">
+    <b>avex</b><span>hacks stuff</span>
   </div>
-  <div class="grain"></div>
+  <p class="kicker">Purple team · security engineering</p>
+  <h1>Abdelrahman <em>Khaled</em></h1>
+  <p class="lede">Security engineer working across offensive testing and detection engineering.</p>
+  <div class="foot"><span>ave-x.github.io</span><span>Research · Analysis · CTF Writeups</span></div>
 </body>
 </html>

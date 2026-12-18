@@ -1,0 +1,344 @@
+{
+  "title": "Research",
+  "lede": "Tools, methodology and firmware. Each entry says what it does, what broke, and what I would do differently — the part of a project that usually stays in a private notebook.",
+  "desc": "Purple-team tooling, built and tested: offensive web testing, telemetry auditing, detection-rule unit tests, MCP scope auditing, and drone firmware protocol work.",
+  "reposHead": "Repositories — github.com/ave-x",
+  "repos": [
+    {
+      "href": "https://github.com/ave-x/llm-gateway",
+      "name": "llm-gateway",
+      "kind": "own"
+    },
+    {
+      "href": "https://github.com/ave-x/skybridge",
+      "name": "skybridge",
+      "kind": "own"
+    },
+    {
+      "href": "https://github.com/ave-x/daymark",
+      "name": "daymark",
+      "kind": "own"
+    },
+    {
+      "href": "https://github.com/ave-x/GlexN3t",
+      "name": "GlexN3t",
+      "kind": "own"
+    },
+    {
+      "href": "https://github.com/ave-x/mavwire",
+      "name": "mavwire",
+      "kind": "own"
+    },
+    {
+      "href": "https://github.com/ave-x/authz-diff",
+      "name": "authz-diff",
+      "kind": "own"
+    },
+    {
+      "href": "https://github.com/ave-x/loggap",
+      "name": "loggap",
+      "kind": "own"
+    },
+    {
+      "href": "https://github.com/ave-x/rulegym",
+      "name": "rulegym",
+      "kind": "own"
+    },
+    {
+      "href": "https://github.com/ave-x/mcp-scope",
+      "name": "mcp-scope",
+      "kind": "own"
+    }
+  ],
+  "items": [
+    {
+      "slug": "llm-gateway",
+      "meta": "infrastructure · 2025",
+      "title": "llm-gateway",
+      "summary": "A self-hosted, OpenAI-compatible gateway in front of OpenAI, Anthropic and local Ollama models: per-tenant keys, PII redaction before egress, cost accounting and response caching.",
+      "parts": [
+        {
+          "label": "The problem",
+          "html": "<p>Teams wire model calls straight into application code. Keys end up in front-end bundles, prompts carrying customer data get logged somewhere nobody owns, costs are discovered at the end of the month, and switching provider means a rewrite.</p>"
+        },
+        {
+          "label": "The build",
+          "html": "<p>One HTTP surface that speaks the OpenAI API. Providers sit behind routing rules; tenants get their own keys, quotas and model allowlists. A redaction layer strips identifiers before egress and records what it removed — not the original value. Cost is attributed per request and per tenant from returned token counts, and identical requests are served from a local cache.</p>"
+        },
+        {
+          "label": "What it taught me",
+          "html": "<p>Redaction is the hard part, and not because of the regex. It is deciding what counts as personal data for a given tenant, and being able to show that decision later when a request is disputed. A gateway that silently rewrites data is worse than one that refuses.</p>"
+        }
+      ],
+      "tags": [
+        "llm",
+        "dotnet",
+        "privacy"
+      ],
+      "link": {
+        "href": "https://github.com/ave-x/llm-gateway",
+        "label": "repository"
+      }
+    },
+    {
+      "slug": "skybridge",
+      "meta": "firmware · 2025",
+      "title": "skybridge",
+      "summary": "An ESP32 companion computer for drones: joins the vehicle link, speaks MAVLink v2 implemented from the wire format up in C, and serves live attitude, position and battery telemetry over WebSocket.",
+      "parts": [
+        {
+          "label": "The problem",
+          "html": "<p>I wanted telemetry from a vehicle without a laptop in the loop, and I wanted to understand MAVLink as a protocol rather than as a library I call.</p>"
+        },
+        {
+          "label": "The build",
+          "html": "<p>v2 framing from the specification: start byte, payload length, flags, sequence, system and component ids, 24-bit message id, payload, CRC-16/MCRF4XX. Each message type carries a CRC extra byte, so parsing needs the dialect definitions, not just a parser. Heartbeats keep the link honest; a small WebSocket server serves a ground dashboard, with telemetry dropped rather than buffered when a client falls behind.</p>"
+        },
+        {
+          "label": "What it taught me",
+          "html": "<p>Embedded security is mostly threat-modelling the physical layer. MAVLink has no authentication by default, signing is a shared key, and a companion computer sits inside the vehicle&#x27;s trust boundary. That is a lot of authority for a board with a reset button.</p>"
+        }
+      ],
+      "tags": [
+        "embedded",
+        "mavlink",
+        "esp32",
+        "drone"
+      ],
+      "link": {
+        "href": "https://github.com/ave-x/skybridge",
+        "label": "repository"
+      }
+    },
+    {
+      "slug": "methodology",
+      "meta": "methodology · 2025",
+      "title": "Penetration Testing Methodology & OWASP Checklist",
+      "summary": "An end-to-end testing methodology with a structured OWASP Top 10 checklist, proof-of-concept templates and remediation guidance — written so the person fixing it can reproduce it.",
+      "parts": [
+        {
+          "label": "The problem",
+          "html": "<p>Most methodology documents stop at exploitation. The person on the other side of the report needs a reproduction path, an impact statement and a fix they can test. That is a different document.</p>"
+        },
+        {
+          "label": "The build",
+          "html": "<p>The framework runs reconnaissance → enumeration → exploitation → post-exploitation → reporting, with a checklist for every OWASP Top 10 category and a fixed proof-of-concept template: request, response, preconditions, impact, remediation, retest. Every finding also carries a detection note — what the activity should have looked like in the logs.</p>"
+        },
+        {
+          "label": "What it taught me",
+          "html": "<p>Writing the detection note changes the finding. It forces you to describe the action rather than the outcome, and it exposes findings that are true but unobservable. Those are still real; they are just a different conversation with the team.</p>"
+        }
+      ],
+      "tags": [
+        "methodology",
+        "owasp",
+        "detection"
+      ],
+      "link": null
+    },
+    {
+      "slug": "mcp-server",
+      "meta": "tooling · 2025",
+      "title": "Offensive Security MCP Server",
+      "summary": "An open-source MCP server rebuilt around offensive workflows: typed recon tools the model can call, scope enforcement it cannot talk its way out of, and artifacts a human can verify.",
+      "parts": [
+        {
+          "label": "The problem",
+          "html": "<p>Most of a penetration test is orchestration: run a tool, read the output, decide what to run next. That loop is where a model earns its keep, and also where a naive integration becomes dangerous — a tool that accepts arbitrary shell input is a liability with a prompt attached.</p>"
+        },
+        {
+          "label": "The build",
+          "html": "<p>I forked an existing MCP server and rebuilt the tool surface around one rule: each tool performs one deterministic step and returns structured data. Recon is a strict allowlist of binaries with typed arguments; results are written to disk as hashed artifacts and returned as JSON instead of free text the model can misread. Scope lives in the server, not in the system prompt, and every call is logged with its arguments and decision.</p>"
+        },
+        {
+          "label": "What it taught me",
+          "html": "<p>The model&#x27;s value is not exploitation. It is switching tools quickly, noticing that an output contradicts an earlier assumption, and keeping a long enumeration straight. The parts I expected to be hard were easy; the parts I expected to be easy — not wandering out of scope — were the entire engineering problem.</p>"
+        }
+      ],
+      "tags": [
+        "ai",
+        "mcp",
+        "tooling"
+      ],
+      "link": null
+    },
+    {
+      "slug": "daymark",
+      "meta": "application · 2026",
+      "title": "daymark",
+      "summary": "A habit tracker with streaks, a year-long heatmap and per-habit statistics. ASP.NET Core, EF Core/SQLite, JWT auth and a React + TypeScript client, wired by hand with no UI or auth framework.",
+      "parts": [
+        {
+          "label": "The problem",
+          "html": "<p>A small application where every layer is visible: schema, auth, state and the pieces a framework usually hides.</p>"
+        },
+        {
+          "label": "The build",
+          "html": "<p>ASP.NET Core 8 with EF Core on SQLite, JWT access and refresh tokens, and a React + TypeScript client that renders a year-long heatmap. No component library and no identity provider — the boring parts are the point.</p>"
+        },
+        {
+          "label": "What it taught me",
+          "html": "<p>Writing authentication by hand teaches you where token handling goes wrong, which is the same lesson from the other side of a pentest. It also makes you much less forgiving of &quot;we will add rate limiting later&quot;.</p>"
+        }
+      ],
+      "tags": [
+        "dotnet",
+        "web",
+        "privacy"
+      ],
+      "link": {
+        "href": "https://github.com/ave-x/daymark",
+        "label": "repository"
+      }
+    },
+    {
+      "slug": "mavwire",
+      "meta": "field · 2026",
+      "title": "mavwire",
+      "summary": "A wire-level MAVLink v2 workshop: parse, build, checksum and fuzz drone telemetry frames from the byte up, with the truncation rule receivers actually need.",
+      "parts": [
+        {
+          "label": "The problem",
+          "html": "<p>Every hand-written MAVLink parser I have read makes the same mistake: it treats the payload length as the struct size. MAVLink v2 truncates payloads at the last non-zero byte, so a frame that legitimately carries zeros is shorter than the message definition — and a naive reader walks past the checksum into garbage, or worse, accepts a frame it should reject.</p>"
+        },
+        {
+          "label": "The build",
+          "html": "<p>A single stdlib-only Python file. CRC-16/MCRF4XX with a known-answer test, CRC_EXTRA computed from the message definition (name, wire-ordered types and names, array lengths) and verified against the published table — HEARTBEAT is 50, ATTITUDE is 39, GLOBAL_POSITION_INT is 104. The packer applies the truncation rule the way a sender must; the decoder applies the receiver rule (missing trailing bytes are zero). A fuzz corpus ships frames that separate conformant parsers from naive ones.</p>"
+        },
+        {
+          "label": "What it taught me",
+          "html": "<p>The spec and the ecosystem disagree in small ways — the generator resolves <code>uint8_t_mavlink_version</code> to plain <code>uint8_t</code> before the CRC, and nothing warns you. Cross-checking computed values against the canonical table caught my own assumption inside an hour, which is exactly how I want tooling to behave.</p>"
+        }
+      ],
+      "tags": [
+        "mavlink",
+        "protocol",
+        "embedded",
+        "drone"
+      ],
+      "link": {
+        "href": "https://github.com/ave-x/mavwire",
+        "label": "repository"
+      }
+    },
+    {
+      "slug": "authz-diff",
+      "meta": "tooling · 2026",
+      "title": "authz-diff",
+      "summary": "An access-control matrix tester: walks targets × sessions, clusters responses against the privileged baseline, and flags role leaks and object-level BOLA that role-only testing cannot see.",
+      "parts": [
+        {
+          "label": "The problem",
+          "html": "<p>Access-control testing usually stops at &quot;does the admin endpoint 403 for a user?&quot;. The leaks that matter hide in soft denials (a 200 with filtered text), and in object ownership — bob reading alice&#x27;s order behind a perfect role matrix.</p>"
+        },
+        {
+          "label": "The build",
+          "html": "<p>Give it sessions (tokens, roles, identities), targets, and who should see what. It requests the full matrix, classifies every response differentially — status, length, body hash, similarity to the admin baseline — and reports two kinds of leaks: role-level, where a lower-privileged session receives privileged-shaped data, and object-level (BOLA), where a session receives an object owned by someone else. Exit code 1 on leaks makes it a regression gate in CI.</p>"
+        },
+        {
+          "label": "What it taught me",
+          "html": "<p>Building the tool taught me to guard the tool: requests are allowlisted per host, redirects are never followed (a 3xx cannot carry session headers anywhere), and the plan must carry a written authorization acknowledgement. A tester that can be pointed anywhere is itself a finding.</p>"
+        }
+      ],
+      "tags": [
+        "web",
+        "owasp",
+        "tooling",
+        "methodology"
+      ],
+      "link": {
+        "href": "https://github.com/ave-x/authz-diff",
+        "label": "repository"
+      }
+    },
+    {
+      "slug": "loggap",
+      "meta": "detection · 2026",
+      "title": "loggap",
+      "summary": "A telemetry gap scanner: scores a JSONL log sample against the questions an investigator will ask, and replays attack transcripts to say, per step, whether the logs can prove what happened.",
+      "parts": [
+        {
+          "label": "The problem",
+          "html": "<p>&quot;What your logs miss when I exploit your app&quot; is easy to write and hard to run against a real pipeline. Engineers don&#x27;t need another essay — they need an answer to: after an incident, can our logs prove what happened?</p>"
+        },
+        {
+          "label": "The build",
+          "html": "<p>Feed it a JSONL sample. Seven checks — decisions recorded, failure visibility, correlation ids, subject identity, silent truncation at constant field lengths, source context, timestamp quality — each naming what an investigator cannot answer without it, and the cheapest fix. A scenario replay correlates request ids through the sample and answers per step: not in logs, provable, or present-but-not-provable (missing: decision).</p>"
+        },
+        {
+          "label": "What it taught me",
+          "html": "<p>The truncation check is my favourite: a string field at exactly 64/128/256 characters across events is the fingerprint of a logging library quietly cutting the interesting bytes. It found the gap in my own demo fixture before it found anything else.</p>"
+        }
+      ],
+      "tags": [
+        "detection",
+        "logging",
+        "web",
+        "methodology"
+      ],
+      "link": {
+        "href": "https://github.com/ave-x/loggap",
+        "label": "repository"
+      }
+    },
+    {
+      "slug": "rulegym",
+      "meta": "detection · 2026",
+      "title": "rulegym",
+      "summary": "Unit tests for detection rules: runs a small Sigma-flavoured DSL against recorded event streams with expected hit counts, so a rule that drifts fails the build like a test.",
+      "parts": [
+        {
+          "label": "The problem",
+          "html": "<p>Detection rules rot silently: the telemetry changes underneath, phrasing drifts, and nobody notices until the alert that mattered never fired. Rules are code without tests.</p>"
+        },
+        {
+          "label": "The build",
+          "html": "<p>A deliberately small rule DSL — field matchers (contains, regex, in, threshold, exists) over event streams, plus threshold aggregation (N distinct values per key inside a window, the password-spray shape). Each rule runs against attack and benign scenarios with expected hit counts; verdicts read like a test suite: MISS means the attack walked past, FP means the rule cries wolf. Exit 0 only when every expectation holds, so the pack runs in CI.</p>"
+        },
+        {
+          "label": "What it taught me",
+          "html": "<p>My own demo rule tripped on &quot;what is my system prompt length limit&quot; — a benign question about prompts matching a prompt-injection regex. That false positive is now part of the tool&#x27;s tests: the benign scenario exists to catch exactly this drift.</p>"
+        }
+      ],
+      "tags": [
+        "detection",
+        "sigma",
+        "tooling"
+      ],
+      "link": {
+        "href": "https://github.com/ave-x/rulegym",
+        "label": "repository"
+      }
+    },
+    {
+      "slug": "mcp-scope",
+      "meta": "ai security · 2026",
+      "title": "mcp-scope",
+      "summary": "A static scope auditor for MCP servers: audits tool manifests for command execution on free-form strings, unconstrained paths and egress, poisoned descriptions, and one-hop exfil paths — before an agent ever runs.",
+      "parts": [
+        {
+          "label": "The problem",
+          "html": "<p>An agent is only as bounded as its tool surface, and the tool surface is a JSON manifest. The dangerous parts are visible statically: a shell tool taking free-form strings, a path parameter with no pattern, a fetch tool the model aims anywhere, a description that whispers instructions at the model.</p>"
+        },
+        {
+          "label": "The build",
+          "html": "<p>Ten checks over the manifest — command execution, filesystem and network constraints, tool-poisoning phrasing, missing annotations, read+write concentration, missing input schemas, and the cross-tool read-then-exfiltrate path. A parameter counts as constrained when it declares an enum, pattern or const — what a reviewer checks by eye, encoded. Exit 1 on critical/high makes it the review gate for every manifest change.</p>"
+        },
+        {
+          "label": "What it taught me",
+          "html": "<p>My first draft flagged a search tool&#x27;s free-form query as &quot;network egress&quot; — wrong: a query string is content, not a destination. Splitting destination parameters (high) from content parameters (info) made the auditor honest instead of noisy, which is the difference between a tool people run and one they mute.</p>"
+        }
+      ],
+      "tags": [
+        "mcp",
+        "ai",
+        "tooling",
+        "detection"
+      ],
+      "link": {
+        "href": "https://github.com/ave-x/mcp-scope",
+        "label": "repository"
+      }
+    }
+  ]
+}

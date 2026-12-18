@@ -1,0 +1,129 @@
+{
+ "about": {
+  "kicker": "About",
+  "title": "Abdelrahman Khaled",
+  "lede": "Security engineer working both sides of the table. Two years of testing, a habit of asking what the logs saw.",
+  "body": "<p>I&#x27;m Abdelrahman Khaled — <strong>ave-x</strong> on the wire. I test systems the way an adversary would, and then I help the people who own them see what I did.</p>\n<p>I started hunting bugs in 2024 on HackerOne, Bugcrowd and Intigriti. Six of my reports were confirmed and fixed, including critical-severity issues in production systems, and two earned hall-of-fame recognition — a ride-hailing platform and a U.S. federal programme. I am still early in this work, and I would rather say that plainly than write a page that pretends otherwise.</p>\n<h2 id=\"how-i-work\">How I work<a class=\"h-anchor\" href=\"#how-i-work\" aria-hidden=\"true\">#</a></h2>\n<p>I keep the same five steps whether the target is a web application, a domain controller, an Android build or an agent with tool access:</p>\n<ol><li><strong>Map what the system trusts.</strong> Not the feature list — the assumptions. Every request crosses a boundary where somebody decided to believe something.</li><li><strong>Pick one objective.</strong> &quot;Get the invoice that belongs to another user&quot; is a testable goal; &quot;check for IDOR&quot; is a mood.</li><li><strong>Test the assumption, not the feature.</strong> Features are usually implemented carefully. Assumptions are usually inherited from a tutorial.</li><li><strong>Prove it with the smallest path.</strong> One request is better than a chain. A chain is better than a screenshot of a UI.</li><li><strong>Hand it over with the detection note.</strong> What should this have looked like in the logs, and what would have caught it.</li></ol>\n<h2 id=\"why-both-sides\">Why both sides<a class=\"h-anchor\" href=\"#why-both-sides\" aria-hidden=\"true\">#</a></h2>\n<p>I got tired of writing findings that ended in a queue. The interesting question is not &quot;is it vulnerable&quot; — it usually is — but &quot;would anyone have noticed&quot;. Once I started asking that, my reports got shorter, my recommendations got more specific, and I started reading detection rules the same way I read exploit code: looking for the assumption.</p>\n<p>Purple team is the honest label for that. It is not a compromise between offense and defense; it is the only position where the finding and the fix meet in the same document.</p>\n<h2 id=\"timeline\">Timeline<a class=\"h-anchor\" href=\"#timeline\" aria-hidden=\"true\">#</a></h2>\n<ul><li><strong>2024</strong> — first valid reports on HackerOne and Bugcrowd, hunting independently across web, API and network targets.</li><li><strong>2025</strong> — tools built to make the loop faster and safer: an MCP server for offensive workflows, a self-hosted LLM gateway, a MAVLink companion computer, and a testing methodology with remediation and detection notes.</li><li><strong>2026</strong> — focus on the defensive half: detection engineering, log pipelines, and putting a detection note on every finding I write. CRTP and eMAPT in progress.</li></ul>\n<h2 id=\"certifications\">Certifications<a class=\"h-anchor\" href=\"#certifications\" aria-hidden=\"true\">#</a></h2>\n<ul><li><strong>CRTP</strong> — Certified Red Team Professional (Altered Security) — in progress.</li><li><strong>eMAPT</strong> — eLearnSecurity Mobile Application Penetration Tester (INE Security) — in progress.</li></ul>\n<h2 id=\"education\">Education<a class=\"h-anchor\" href=\"#education\" aria-hidden=\"true\">#</a></h2>\n<p><strong>Beni-Suef University</strong> — BSc Computer Science and Artificial Intelligence, October 2024 – September 2028. Coursework in data structures and algorithms, computer networks, operating systems, database systems, artificial intelligence and cybersecurity fundamentals. GPA 3.1.</p>\n<h2 id=\"reporting\">Reporting<a class=\"h-anchor\" href=\"#reporting\" aria-hidden=\"true\">#</a></h2>\n<p>If you are reporting a vulnerability in something I run, email <a href=\"mailto:abdelrahmanomar753@gmail.com\">abdelrahmanomar753@gmail.com</a> with a subject starting with <code>[security]</code>. I acknowledge within two working days, and I will tell you whether it is in scope and what I intend to do — including &quot;nothing&quot;, if that is the honest answer.</p>\n<p>The same address is the right place to send a scope, a contract, or a question about an assessment. I do not test systems without written authorisation: a signed scope, a programme policy, or an explicit written go-ahead.</p>\n<p>If you want to judge the work rather than the page, start with <a href=\"/analysis/what-your-logs-miss/\">What your logs miss</a> or read the <a href=\"https://github.com/ave-x\" class=\"ext\" rel=\"noopener noreferrer\">code</a>.</p>",
+  "facts": [
+   {
+    "k": "Based in",
+    "v": "Egypt"
+   },
+   {
+    "k": "Focus",
+    "v": "Purple team · detection engineering"
+   },
+   {
+    "k": "Platforms",
+    "v": "HackerOne, Bugcrowd, Intigriti"
+   },
+   {
+    "k": "Certifications",
+    "v": "CRTP, eMAPT — in progress"
+   },
+   {
+    "k": "Languages",
+    "v": "Arabic (native), English (C1), German (A1)"
+   },
+   {
+    "k": "Status",
+    "v": "Open to security roles"
+   }
+  ],
+  "updatedText": "Updated 26 nov 2026",
+  "desc": "Abdelrahman Khaled (avex) — purple team security engineer: offensive testing across web, API, Active Directory, Android and AI systems, plus detection engineering."
+ },
+ "contact": {
+  "kicker": "Contact",
+  "title": "Say hello.",
+  "lede": "Email is the only inbox here, so it is the fastest route. Everything else is listed in the order I check it. I answer within a couple of days, usually sooner.",
+  "mailLabel": "Write to",
+  "mail": {
+   "href": "mailto:abdelrahmanomar753@gmail.com",
+   "label": "abdelrahmanomar753@gmail.com"
+  },
+  "rows": [
+   {
+    "href": "https://profile.hackthebox.com/profile/019edb3d-0029-736e-ba37-a3f1bbe81604",
+    "label": "Hack The Box",
+    "handle": "profile, machines, writeups"
+   },
+   {
+    "href": "https://hackerone.com/glex",
+    "label": "HackerOne",
+    "handle": "@glex"
+   },
+   {
+    "href": "https://bugcrowd.com/h/glex",
+    "label": "Bugcrowd",
+    "handle": "h/glex"
+   },
+   {
+    "href": "https://www.linkedin.com/in/abdelrahmankhaled-738821316",
+    "label": "LinkedIn",
+    "handle": "abdelrahmankhaled"
+   },
+   {
+    "href": "https://github.com/ave-x",
+    "label": "GitHub",
+    "handle": "@ave-x"
+   }
+  ],
+  "notes": [
+   {
+    "title": "What lands well",
+    "items": [
+     "Security engineering and purple-team roles, remote or hybrid.",
+     "Application, API and AI-system assessments with a real scope.",
+     "Detection work: rules, log pipelines, alert quality.",
+     "Anything where the report is read by the person who fixes it."
+    ]
+   },
+   {
+    "title": "House rules",
+    "paras": [
+     "I test only systems I have written authorisation for — a signed scope, a programme policy, or an explicit written go-ahead. No exceptions for \"just checking\", and I do not accept work that requires one.",
+     "If you are reporting a vulnerability in something I run, use this address with <span class=\"mono\">[security]</span> in the subject."
+    ]
+   }
+  ],
+  "desc": "Email, LinkedIn, GitHub, Hack The Box, HackerOne and Bugcrowd. Open to purple-team, detection and application security work."
+ },
+ "others": {
+  "title": "Other",
+  "empty": "Nothing here yet.",
+  "desc": "Other — avex."
+ },
+ "tags": {
+  "kicker": "Index",
+  "title": "Tags.",
+  "lede": "Everything on the site, sorted by what it is about rather than when it was written. Offense, defense, and the hardware shelf — which is the whole point of keeping both halves in one place.",
+  "desc": "Every tag on the site, sorted into offense, defense and field notes."
+ },
+ "notfound": {
+  "kicker": "404 · no such page",
+  "titleA": "Wrong",
+  "titleB": "door.",
+  "copy": "There is nothing behind this one. The stairwell goes back the way it came, which is usually the right move.",
+  "links": [
+   {
+    "href": "/",
+    "label": "Home"
+   },
+   {
+    "href": "/research/",
+    "label": "Research"
+   },
+   {
+    "href": "/analysis/",
+    "label": "Analysis"
+   },
+   {
+    "href": "/contact/",
+    "label": "Contact"
+   }
+  ],
+  "docTitle": "Not found",
+  "desc": "That page is not here."
+ }
+}

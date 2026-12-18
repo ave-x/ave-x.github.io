@@ -1,522 +1,272 @@
 #!/usr/bin/env python3
-"""
-ave-x — static site builder.
+"""ave-x blog — the whole build, one file, no dependencies.
 
-No dependencies. Python 3.9+ standard library only.
+    python3 build.py            bake content/ into site/
+    python3 build.py --serve    bake, then serve http://127.0.0.1:8123
 
-    python3 build.py            # write site/
-    python3 build.py --serve    # build, then serve on http://127.0.0.1:8123
+content/   the words, as JSON (site.json, home.json, research.json, posts.json,
+           writeups.json, pages.json, tags.json)
+static/    css, js, icons — copied verbatim into site/assets/
+theme/     nothing: the markup lives in the functions below
 
-Content lives in content/ (markdown + front matter), layout in theme/,
-styles and scripts in static/. Everything is baked to plain HTML so the
-output works on GitHub Pages, or any dumb file server, with no runtime.
-
-Template note: {{ TOKEN }} is substituted verbatim. Callers escape text and
-pass HTML for layout slots; the builder does not guess.
+Everything is plain Python string building. No framework, no template engine,
+no node_modules. Markdown body fields, if you add any, are not interpreted:
+post and sheet bodies are HTML fragments, and that is the only thing the build
+assumes about them.
 """
 
 from __future__ import annotations
 
-import argparse
-import datetime as dt
 import hashlib
 import html
 import json
-import math
 import re
 import shutil
 import sys
-import unicodedata
+from datetime import date, datetime, timezone
 from email.utils import format_datetime
-from functools import partial
 from pathlib import Path
+from xml.sax.saxutils import escape as xesc
 
 ROOT = Path(__file__).resolve().parent
 CONTENT = ROOT / "content"
-THEME = ROOT / "theme"
 STATIC = ROOT / "static"
 OUT = ROOT / "site"
 
-TODAY = dt.date.today()
+MONTHS = ["jan", "feb", "mar", "apr", "may", "jun", "jul", "aug", "sep", "oct", "nov", "dec"]
 
-# --------------------------------------------------------------------------
-# small utilities
-# --------------------------------------------------------------------------
+# ----------------------------------------------------------------- helpers
 
 
-def esc(value: object) -> str:
+# --------------------------------------------------------------------- icons
+# Hand-drawn line icons, one grid (24), one stroke. No icon font, no sprite
+# file, no network: each one is a few inline paths that inherit currentColor.
+ICONS = {
+    "github": '<circle cx="6" cy="5.6" r="2.4"/><circle cx="6" cy="18.4" r="2.4"/>'
+              '<circle cx="18" cy="6.4" r="2.4"/><path d="M6 8v8.4"/>'
+              '<path d="M18 8.8v.6a5.6 5.6 0 0 1-5.6 5.6H8.4"/>',
+    "linkedin": '<rect x="3.2" y="3.2" width="17.6" height="17.6" rx="2.6"/>'
+                '<path d="M8.2 7.2v.4"/>'
+                '<path d="M8.2 10.6v6.1"/><path d="M12.2 16.7v-6.1"/>'
+                '<path d="M12.2 13.4c0-1.6 1-2.8 2.4-2.8s2.3 1.2 2.3 2.8v3.3"/>',
+    "htb": '<path d="M12 2.9 20.3 7.5v9L12 21.1 3.7 16.5v-9z"/>'
+           '<path d="M3.7 7.5 12 12.1l8.3-4.6M12 12.1v9"/>',
+    "hackerone": '<circle cx="12" cy="12" r="6.4"/><circle cx="12" cy="12" r="1.4"/>'
+                 '<path d="M12 2.6v3.1M12 18.3v3.1M2.6 12h3.1M18.3 12h3.1"/>',
+    "bugcrowd": '<rect x="8.3" y="8.2" width="7.4" height="11.6" rx="3.7"/>'
+                '<path d="M12 8.4v11.2"/>'
+                '<path d="m8.7 5.3 1.6 1.8M15.3 5.3l-1.6 1.8"/>'
+                '<path d="M8.3 11H4.4M15.7 11h3.9M8.3 15.4H4.4M15.7 15.4h3.9"/>'
+                '<path d="m8.7 19.1-3 1.9M15.3 19.1l3 1.9"/>',
+    "mail": '<rect x="3" y="5.4" width="18" height="13.2" rx="1.6"/>'
+            '<path d="m3.7 6.6 8.3 6.5 8.3-6.5"/>',
+    "moon": '<path d="M20.3 14.9A8.5 8.5 0 0 1 9.1 3.7a8.5 8.5 0 1 0 11.2 11.2z"/>',
+    "sun": '<circle cx="12" cy="12" r="4"/>'
+           '<path d="M12 2.6v2.3M12 19.1v2.3M2.6 12h2.3M19.1 12h2.3'
+           'M5.4 5.4 7 7M17 17l1.6 1.6M18.6 5.4 17 7M7 17l-1.6 1.6"/>',
+}
+
+# a colophon link label -> its icon; anything unlisted stays a word link
+LINK_ICONS = {
+    "github": "github", "linkedin": "linkedin", "hack the box": "htb",
+    "hackerone": "hackerone", "bugcrowd": "bugcrowd", "email": "mail",
+}
+
+
+def icon(name: str, extra: str = "") -> str:
+    cls = f"ico {extra}".strip()
+    return (f'<svg class="{cls}" viewBox="0 0 24 24" aria-hidden="true" '
+            f'focusable="false">{ICONS[name]}</svg>')
+
+
+def colophon_link(label: str, href: str) -> str:
+    key = LINK_ICONS.get(label.strip().lower())
+    if not key:
+        return f'<a href="{esc(href)}">{esc(label)}</a>'
+    return (f'<a class="icon-link" href="{esc(href)}" title="{esc(label)}">'
+            f'{icon(key)}<span class="sr-only">{esc(label)}</span></a>')
+
+
+def esc(value) -> str:
     return html.escape(str(value), quote=True)
 
 
-def slugify(value: str) -> str:
-    value = unicodedata.normalize("NFKD", value)
-    value = value.encode("ascii", "ignore").decode("ascii")
-    value = re.sub(r"[^\w\s-]", "", value).strip().lower()
-    return re.sub(r"[-\s]+", "-", value) or "section"
+def load(name):
+    return json.loads((CONTENT / name).read_text(encoding="utf-8"))
 
 
-def read_json(path: Path):
-    with path.open(encoding="utf-8") as fh:
-        return json.load(fh)
+def short_date(iso: str) -> str:
+    """2026-11-26 -> 26 nov 2026"""
+    d = date.fromisoformat(iso)
+    return f"{d.day} {MONTHS[d.month - 1]} {d.year}"
 
 
-def write(path: Path, text: str) -> None:
-    path.parent.mkdir(parents=True, exist_ok=True)
-    path.write_text(text, encoding="utf-8")
+def idx_attr(i: int) -> str:
+    return f"{i:02d}"
 
 
-def fingerprint(path: Path) -> str:
-    return hashlib.sha256(path.read_bytes()).hexdigest()[:12]
+def plural(n: int, word: str) -> str:
+    return f"{n} {word}" if n == 1 else f"{n} {word}s"
 
 
-def human_date(d: dt.date) -> str:
-    return f"{d.day} {d.strftime('%b %Y').lower()}"
+def strip_tags(fragment: str) -> str:
+    return re.sub(r"<[^>]+>", "", fragment)
 
 
-# --------------------------------------------------------------------------
-# markdown (deliberately small subset: what this site actually uses)
-# --------------------------------------------------------------------------
-
-IMG_RE = re.compile(r"!\[([^\]]*)\]\(([^)\s]+)\)")
-LINK_RE = re.compile(r"\[([^\]]+)\]\(([^)\s]+)\)")
-CODE_RE = re.compile(r"`([^`]+)`")
-STRONG_RE = re.compile(r"\*\*(.+?)\*\*")
-EM_RE = re.compile(r"(?<![\w*])\*(?!\s)(.+?)(?<!\s)\*(?![\w*])")
-
-
-class Inline:
-    """Inline markdown -> html. Everything it did not generate is escaped."""
-
-    def __init__(self) -> None:
-        self.kept: list[str] = []
-
-    def keep(self, raw: str) -> str:
-        self.kept.append(raw)
-        return f"\x00{len(self.kept) - 1}\x00"
-
-    def __call__(self, text: str) -> str:
-        def img(m: re.Match) -> str:
-            alt, src = m.group(1), m.group(2)
-            return self.keep(
-                f'<img class="prose-img" src="{esc(src)}" alt="{esc(alt)}" '
-                f'loading="lazy" decoding="async">'
-            )
-
-        def link(m: re.Match) -> str:
-            label, href = m.group(1), m.group(2)
-            external = bool(re.match(r"^https?://", href))
-            attrs = ' class="ext" rel="noopener noreferrer"' if external else ""
-            return self.keep(f'<a href="{esc(href)}"{attrs}>{self(label)}</a>')
-
-        def code(m: re.Match) -> str:
-            return self.keep(f"<code>{esc(m.group(1))}</code>")
-
-        text = CODE_RE.sub(code, text)
-        text = IMG_RE.sub(img, text)
-        text = LINK_RE.sub(link, text)
-        text = esc(text)
-        text = STRONG_RE.sub(r"<strong>\1</strong>", text)
-        text = EM_RE.sub(r"<em>\1</em>", text)
-        while "\x00" in text:
-            text = re.sub(r"\x00(\d+)\x00", lambda m: self.kept[int(m.group(1))], text)
-        return text
-
-
-def md_to_html(source: str) -> tuple[str, list[tuple[int, str, str]]]:
-    lines = source.replace("\r\n", "\n").split("\n")
-    headings: list[tuple[int, str, str]] = []
-    seen: dict[str, int] = {}
-    inline = Inline()
-
-    def heading_id(text: str) -> str:
-        base = slugify(text)
-        seen[base] = seen.get(base, 0) + 1
-        return base if seen[base] == 1 else f"{base}-{seen[base]}"
-
-    def blocks(chunk: list[str], nested: bool = False) -> str:
-        out: list[str] = []
-        buf: list[str] = []
-        i = 0
-
-        def flush() -> None:
-            if buf:
-                joined = " ".join(buf).strip()
-                if joined:
-                    out.append(f"<p>{inline(joined)}</p>")
-                buf.clear()
-
-        while i < len(chunk):
-            raw = chunk[i]
-            line = raw.strip()
-
-            if not line:
-                flush()
-                i += 1
-                continue
-
-            if line.startswith("```"):
-                flush()
-                lang = line[3:].strip()
-                i += 1
-                code: list[str] = []
-                while i < len(chunk) and not chunk[i].strip().startswith("```"):
-                    code.append(chunk[i])
-                    i += 1
-                i += 1  # closing fence
-                attr = f' data-lang="{esc(lang)}"' if lang else ""
-                out.append(f"<pre{attr}><code>{esc(chr(10).join(code))}</code></pre>")
-                continue
-
-            m = re.match(r"^(#{2,4})\s+(.*)$", line)
-            if m:
-                flush()
-                level = len(m.group(1))
-                text = m.group(2).strip()
-                hid = heading_id(re.sub(r"`|\*", "", text))
-                if not nested:
-                    headings.append((level, hid, text))
-                out.append(
-                    f'<h{level} id="{hid}">{inline(text)}'
-                    f'<a class="h-anchor" href="#{hid}" aria-hidden="true">#</a></h{level}>'
-                )
-                i += 1
-                continue
-
-            if line in {"---", "***", "___"}:
-                flush()
-                out.append("<hr>")
-                i += 1
-                continue
-
-            if line.startswith(">"):
-                flush()
-                quote: list[str] = []
-                while i < len(chunk) and chunk[i].strip().startswith(">"):
-                    quote.append(re.sub(r"^\s*>\s?", "", chunk[i]))
-                    i += 1
-                out.append(f"<blockquote>{blocks(quote, nested=True)}</blockquote>")
-                continue
-
-            if re.match(r"^([-*]|\d+\.)\s+", line):
-                flush()
-                ordered = bool(re.match(r"^\d+\.\s+", line))
-                tag = "ol" if ordered else "ul"
-                items: list[str] = []
-                while i < len(chunk):
-                    cand = re.match(r"^(?:[-*]|\d+\.)\s+(.*)$", chunk[i].strip())
-                    if not cand:
-                        break
-                    items.append(f"<li>{inline(cand.group(1))}</li>")
-                    i += 1
-                out.append(f"<{tag}>" + "".join(items) + f"</{tag}>")
-                continue
-
-            if (
-                line.startswith("|")
-                and i + 1 < len(chunk)
-                and re.match(r"^\|[\s:|-]+\|$", chunk[i + 1].strip())
-            ):
-                flush()
-
-                def cells(row: str) -> list[str]:
-                    return [c.strip() for c in row.strip().strip("|").split("|")]
-
-                head = cells(chunk[i])
-                i += 2
-                rows: list[list[str]] = []
-                while i < len(chunk) and chunk[i].strip().startswith("|"):
-                    rows.append(cells(chunk[i]))
-                    i += 1
-                th = "".join(f"<th>{inline(c)}</th>" for c in head)
-                body = "".join(
-                    "<tr>" + "".join(f"<td>{inline(c)}</td>" for c in row) + "</tr>"
-                    for row in rows
-                )
-                out.append(
-                    '<div class="table-wrap"><table><thead><tr>'
-                    + th
-                    + "</tr></thead><tbody>"
-                    + body
-                    + "</tbody></table></div>"
-                )
-                continue
-
-            # a raw html block (used sparingly, e.g. a note callout)
-            if re.match(r"^</?[a-zA-Z][^>]*>", line):
-                flush()
-                chunk_html: list[str] = []
-                while i < len(chunk) and chunk[i].strip():
-                    chunk_html.append(chunk[i])
-                    i += 1
-                out.append("\n".join(chunk_html))
-                continue
-
-            buf.append(line)
-            i += 1
-
-        flush()
-        return "\n".join(out)
-
-    return blocks(lines), headings
-
-
-def parse_front_matter(text: str) -> tuple[dict, str]:
-    if not text.startswith("---"):
-        return {}, text
-    parts = text.split("---", 2)
-    if len(parts) < 3:
-        return {}, text
-    meta: dict[str, str] = {}
-    for line in parts[1].strip().splitlines():
-        if not line.strip() or line.lstrip().startswith("#") or ":" not in line:
-            continue
-        key, value = line.split(":", 1)
-        meta[key.strip()] = value.strip().strip('"').strip("'")
-    return meta, parts[2].lstrip("\n")
-
-
-def parse_tags(value: str | None) -> list[str]:
-    if not value:
-        return []
-    value = value.strip()
-    if value.startswith("[") and value.endswith("]"):
-        value = value[1:-1]
-    return [t.strip().strip('"') for t in value.split(",") if t.strip()]
-
-
-# --------------------------------------------------------------------------
-# content model
-# --------------------------------------------------------------------------
-
-SITE = read_json(ROOT / "site.json")
-WORK = read_json(CONTENT / "work.json")
-TAG_LABELS: dict[str, str] = SITE.get("tagLabels", {})
-TAG_GROUPS: dict[str, list[str]] = SITE.get("tagGroups", {})
-
-
-def tag_label(tag: str) -> str:
-    return TAG_LABELS.get(tag, tag.replace("-", " "))
-
-
-def tag_kind(tag: str) -> str:
-    for kind in ("offense", "defense", "field"):
-        if tag in TAG_GROUPS.get(kind, []):
-            return kind
-    return "other"
-
-
-class Post:
-    def __init__(self, path: Path) -> None:
-        meta, body = parse_front_matter(path.read_text(encoding="utf-8"))
-        self.slug = meta.get("slug") or path.stem
-        self.title = meta["title"]
-        self.dek = meta.get("dek", "")
-        self.date = dt.date.fromisoformat(meta["date"])
-        self.updated = (
-            dt.date.fromisoformat(meta["updated"]) if meta.get("updated") else None
-        )
-        self.tags = parse_tags(meta.get("tags"))
-        self.draft = meta.get("draft", "false").lower() in {"true", "yes", "1"}
-        self.body_md = body
-        self.body_html, self.headings = md_to_html(body)
-        words = len(re.findall(r"\S+", re.sub(r"<[^>]+>", " ", self.body_html)))
-        self.words = words
-        self.minutes = max(1, math.ceil(words / 230))
-        self.url = f"/analysis/{self.slug}/"
-
-
-POSTS = sorted(
-    (Post(p) for p in sorted((CONTENT / "posts").glob("*.md"))),
-    key=lambda p: p.date,
-    reverse=True,
-)
-PUBLISHED = [p for p in POSTS if not p.draft]
-
-class Sheet:
-    def __init__(self, path: Path) -> None:
-        meta, body = parse_front_matter(path.read_text(encoding="utf-8"))
-        self.slug = meta.get("slug") or path.stem
-        self.title = meta["title"]
-        self.dek = meta.get("dek", "")
-        self.area = meta.get("area", "Reference")
-        self.date = dt.date.fromisoformat(meta["date"])
-        self.updated = (
-            dt.date.fromisoformat(meta["updated"]) if meta.get("updated") else self.date
-        )
-        self.tags = parse_tags(meta.get("tags"))
-        self.body_html, self.headings = md_to_html(body)
-        words = len(re.findall(r"\S+", re.sub(r"<[^>]+>", " ", self.body_html)))
-        self.minutes = max(1, math.ceil(words / 230))
-        self.url = f"/ctf-writeups/{self.slug}/"
-
-
-SHEETS = sorted(
-    (Sheet(p) for p in sorted((CONTENT / "cheatsheets").glob("*.md"))),
-    key=lambda sheet: sheet.updated,
-    reverse=True,
-)
-
-for item in WORK:
-    body_html, _ = md_to_html(item.get("body", ""))
-    # h4 labels repeat across cards on /work/, so they must not carry ids
-    body_html = re.sub(r" id=\"[^\"]+\"", "", body_html)
-    body_html = re.sub(r'<a class="h-anchor"[^>]*>#</a>', "", body_html)
-    item["body_html"] = body_html
-    item["anchor"] = f"/research/#{item['slug']}"
-
-TAG_INDEX: dict[str, list[Post]] = {}
-for post in PUBLISHED:
-    for tag in post.tags:
-        TAG_INDEX.setdefault(tag, []).append(post)
-
-TAG_WORK: dict[str, list[dict]] = {}
-for item in WORK:
-    for tag in item.get("tags", []):
-        TAG_WORK.setdefault(tag, []).append(item)
-
-TAG_SHEETS: dict[str, list[Sheet]] = {}
-for sheet in SHEETS:
-    for tag in sheet.tags:
-        TAG_SHEETS.setdefault(tag, []).append(sheet)
-
-ALL_TAGS = sorted(
-    set(TAG_INDEX) | set(TAG_WORK) | set(TAG_SHEETS),
-    key=lambda t: (
-        -(
-            len(TAG_INDEX.get(t, []))
-            + len(TAG_WORK.get(t, []))
-            + len(TAG_SHEETS.get(t, []))
-        ),
-        tag_label(t).lower(),
-    ),
-)
-POST_TAGS = sorted(
-    {t for p in PUBLISHED for t in p.tags}, key=lambda t: tag_label(t).lower()
-)
-
-
-# --------------------------------------------------------------------------
-# templates
-# --------------------------------------------------------------------------
-
-RAW_RE = re.compile(r"\{\{~\s*([A-Za-z_][A-Za-z0-9_]*)\s*\}\}")
-TOKEN_RE = re.compile(r"\{\{\s*([A-Za-z_][A-Za-z0-9_]*)\s*\}\}")
-
-
-def render(template: str, **values) -> str:
-    src = (THEME / template).read_text(encoding="utf-8")
-
-    def sub(m: re.Match) -> str:
-        key = m.group(1)
-        if key not in values:
-            raise KeyError(f"{template}: no value for {key!r}")
-        return str(values[key])
-
-    out = RAW_RE.sub(sub, src)
-    out = TOKEN_RE.sub(sub, out)
-    if "{{" in out or "{%" in out:
-        raise ValueError(f"{template}: unresolved template syntax left in output")
+def toc_from_body(body: str):
+    """Every <h2 id="..."> in the body, in order, as (id, text)."""
+    out = []
+    cleaned = re.sub(r'<a class="h-anchor"[^>]*>.*?</a>', "", body, flags=re.S)
+    for m in re.finditer(r'<h2 id="([^"]+)"[^>]*>(.*?)</h2>', cleaned, re.S):
+        text = html.unescape(strip_tags(m.group(2))).strip()
+        out.append((m.group(1), text))
     return out
 
 
-def nav_html(active: str) -> str:
-    items = [
-        ("home", "Home", "/"),
-        ("projects", "Research", "/research/"),
-        ("writing", "Analysis", "/analysis/"),
-        ("cheatsheets", "CTF Writeups", "/ctf-writeups/"),
-        ("others", "Others", "/others/"),
+def ids_in(fragment: str):
+    return set(re.findall(r'\sid="([^"]+)"', fragment))
+
+
+# ------------------------------------------------------------------ content
+SITE = load("site.json")
+HOME = load("home.json")
+PAGES = load("pages.json")
+TAGS_RAW = load("tags.json")
+RESEARCH = load("research.json")
+POSTS_FILE = load("posts.json")
+WRITEUPS = load("writeups.json")
+
+POSTS = sorted(POSTS_FILE["items"], key=lambda p: p["date"], reverse=True)
+SHEETS = WRITEUPS["items"]
+RESEARCH_ITEMS = RESEARCH["items"]
+
+TAG_INFO = {}      # key -> {label, group}
+TAG_GROUPS = []    # [{id, title, desc, tags: [...]}]
+for group in TAGS_RAW["groups"]:
+    TG = {"id": group["id"], "title": group["title"], "desc": group["desc"], "tags": []}
+    for t in group["tags"]:
+        TAG_INFO[t["key"]] = {"label": t["label"], "group": group["id"]}
+        TG["tags"].append(t["key"])
+    TAG_GROUPS.append(TG)
+ALL_TAGS = list(TAG_INFO)
+TAG_COUNT = len(ALL_TAGS)
+
+
+def tag_label(key: str) -> str:
+    return TAG_INFO[key]["label"] if key in TAG_INFO else key
+
+
+def tag_group(key: str) -> str:
+    return TAG_INFO[key]["group"] if key in TAG_INFO else "other"
+
+
+def tag_html(keys, cls: str = "tags") -> str:
+    if not keys:
+        return ""
+    links = "".join(
+        f'<a class="tag" data-group="{tag_group(k)}" href="/tags/{k}/">{esc(tag_label(k))}</a>'
+        for k in keys
+    )
+    return f'<p class="{cls}">{links}</p>'
+
+
+# tag -> what is filed under it (research items, writeups, posts)
+TAG_INDEX = {k: {"research": [], "writeups": [], "posts": []} for k in ALL_TAGS}
+for item in RESEARCH_ITEMS:
+    for k in item["tags"]:
+        if k in TAG_INDEX:
+            TAG_INDEX[k]["research"].append(item)
+for sheet in SHEETS:
+    for k in sheet["tags"]:
+        if k in TAG_INDEX:
+            TAG_INDEX[k]["writeups"].append(sheet)
+for post in POSTS:
+    for k in post["tags"]:
+        if k in TAG_INDEX:
+            TAG_INDEX[k]["posts"].append(post)
+TAG_TOTAL = {k: sum(len(v) for v in d.values()) for k, d in TAG_INDEX.items()}
+
+# writeup "area" -> shelf colour (Detection/AI/Field)
+AREA_GROUP = {"detection": "defense", "ai": "offense", "field": "field"}
+
+
+def area_group(area: str) -> str:
+    return AREA_GROUP.get(area.strip().lower(), "other")
+
+
+# ------------------------------------------------------------- page chrome
+
+
+def fingerprint() -> str:
+    sha = hashlib.sha256()
+    for name in ("site.css", "site.js"):
+        sha.update((STATIC / "assets" / name).read_bytes())
+    return sha.hexdigest()[:12]
+
+
+def masthead(active: str) -> str:
+    links = [
+        ("home", "/", "Home"),
+        ("research", "/research/", "Research"),
+        ("analysis", "/analysis/", "Analysis"),
+        ("writeups", "/ctf-writeups/", "CTF Writeups"),
+        ("others", "/others/", "Other"),
     ]
-    parts = []
-    for key, label, href in items:
-        mods = " nav__link--home" if key == "home" else ""
-        if key == active:
-            mods += " is-active"
-            ari = ' aria-current="page"'
-        else:
-            ari = ""
-        parts.append(f'<a class="nav__link{mods}" href="{href}"{ari}>{label}</a>')
-    return "".join(parts)
-
-
-def tag_links(tags: list[str], limit: int | None = None) -> str:
-    shown = tags[:limit] if limit else tags
-    out = []
-    for tag in shown:
-        out.append(
-            f'<a class="tag tag--{tag_kind(tag)}" href="/tags/{esc(tag)}/">'
-            f"{esc(tag_label(tag))}</a>"
-        )
-    return f'<div class="tags">{"".join(out)}</div>'
-
-
-def footer_html() -> str:
-    links = SITE["links"]
-    cols = [
-        (
-            "Index",
-            [
-                ("Research", "/research/"),
-                ("Analysis", "/analysis/"),
-                ("CTF Writeups", "/ctf-writeups/"),
-                ("Tags", "/tags/"),
-                ("Others", "/others/"),
-                ("About", "/about/"),
-                ("Contact", "/contact/"),
-            ],
-        ),
-        (
-            "Elsewhere",
-            [
-                ("GitHub", links["github"]),
-                ("LinkedIn", links["linkedin"]),
-                ("Hack The Box", links["htb"]),
-            ],
-        ),
-        (
-            "Signals",
-            [
-                ("HackerOne", links["hackerone"]),
-                ("Bugcrowd", links["bugcrowd"]),
-                ("Email", f"mailto:{SITE['email']}"),
-            ],
-        ),
-    ]
-    blocks = []
-    for title, items in cols:
-        lis = "".join(
-            f'<a class="foot-link" href="{esc(href)}">{esc(label)}</a>'
-            for label, href in items
-        )
-        blocks.append(
-            f'<div class="foot-col"><h2 class="foot-head">{esc(title)}</h2>{lis}</div>'
-        )
-
-    return f"""
-<div class="wrap">
-  <div class="foot-cta">
-    <p class="kicker">Open to work</p>
-    <p class="foot-cta__line">Purple team, detection engineering, or application security. If what you build needs both sides of the table, say hello.</p>
-    <a class="foot-cta__mail" href="mailto:{esc(SITE['email'])}">{esc(SITE['email'])}</a>
+    nav = "".join(
+        f'<a href="{href}"' + (' aria-current="page"' if key == active else "") + f">{label}</a>"
+        for key, href, label in links
+    )
+    mail = f'<a class="nav__mail" href="mailto:{SITE["email"]}">Email</a>'
+    return f"""<a class="skip" href="#main">Skip to content</a>
+<header class="masthead">
+  <div class="sheet masthead__in">
+    <a class="brand" href="/" aria-label="{esc(SITE['docTitle'])} — home">
+      <img class="brand__mark" src="/assets/logo-knight.png" alt="" width="26" height="26">
+      <span class="brand__name">{esc(SITE['wordmark']['name'])}</span>
+      <span class="brand__sub">{esc(SITE['wordmark']['sub'])}</span>
+    </a>
+    <nav class="nav" aria-label="Primary">{nav}{mail}</nav>
+    <button class="theme-btn" type="button" data-theme-toggle aria-label="Switch to night setting" title="Night setting">{icon("moon", "i-moon")}{icon("sun", "i-sun")}</button>
   </div>
-  <div class="foot-grid">{''.join(blocks)}</div>
-</div>
-"""
+</header>"""
 
 
-JSONLD_PERSON = {
+def colophon() -> str:
+    c = HOME["colophon"]
+    def _col(col):
+        items = [colophon_link(l["label"], l["href"]) for l in col["links"]]
+        if all(LINK_ICONS.get(l["label"].strip().lower()) for l in col["links"]):
+            items = ['<div class="icon-row">' + "".join(items) + "</div>"]
+        return ('<div class="colophon__col"><span class="label">' + esc(col["head"])
+                + "</span>" + "".join(items) + "</div>")
+
+    cols = "".join(_col(col) for col in c["cols"])
+    return f"""<footer class="colophon">
+  <div class="sheet">
+    <p class="signature">{esc(SITE['name'])}</p>
+    <p class="kicker">{esc(c['kicker'])}</p>
+    <p class="colophon__line">{esc(c['line'])}</p>
+    <a class="colophon__mail" href="mailto:{esc(SITE['email'])}">{esc(SITE['email'])}</a>
+    <div class="colophon__cols">{cols}</div>
+    <p class="colophon__fine">Hand-built static site — no framework, no analytics, no cookies, no third-party requests.</p>
+  </div>
+</footer>"""
+
+
+def jsonld(data) -> str:
+    return '<script type="application/ld+json">' + json.dumps(data, ensure_ascii=False) + "</script>"
+
+
+PERSON_LD = {
     "@context": "https://schema.org",
     "@type": "Person",
     "name": SITE["name"],
     "alternateName": SITE["handle"],
-    "jobTitle": SITE["role"],
+    "jobTitle": "Purple Team Security Engineer",
     "description": SITE["description"],
     "url": SITE["url"],
-    "email": f"mailto:{SITE['email']}",
-    "address": {
-        "@type": "PostalAddress",
-        "addressCountry": "EG",
-    },
+    "email": "mailto:" + SITE["email"],
+    "address": {"@type": "PostalAddress", "addressCountry": "EG"},
     "knowsAbout": [
         "application security",
         "penetration testing",
@@ -531,846 +281,896 @@ JSONLD_PERSON = {
         SITE["links"]["linkedin"],
         SITE["links"]["hackerone"],
         SITE["links"]["bugcrowd"],
-        SITE["links"]["htb"],
+        SITE["links"]["hackthebox"],
     ],
 }
 
 
-def jsonld(data) -> str:
-    text = json.dumps(data, ensure_ascii=False, separators=(",", ":"))
-    return text.replace("</", "<\\/")
-
-
 def page(
     *,
-    path: str,
     title: str,
-    description: str,
+    desc: str,
+    path: str,
+    body_class: str,
     main: str,
     active: str = "",
     og_type: str = "website",
-    og_image: str | None = None,
-    body_class: str = "",
     ld=None,
+    with_colophon: bool = True,
+    progress: bool = False,
 ) -> str:
-    canonical = SITE["url"].rstrip("/") + path
-    image = og_image or SITE["url"].rstrip("/") + "/assets/og.png"
-    return render(
-        "base.html",
-        LANG="en",
-        TITLE=esc(title),
-        DESCRIPTION=esc(description),
-        CANONICAL=esc(canonical),
-        OG_TYPE=esc(og_type),
-        OG_IMAGE=esc(image),
-        BODY_CLASS=esc(body_class),
-        NAV=nav_html(active),
-        MAIN=main,
-        FOOTER=footer_html(),
-        JSONLD=jsonld(ld or JSONLD_PERSON),
-        CSS_HASH=esc(CSS_HASH),
-        JS_HASH=esc(JS_HASH),
-        YEAR=str(TODAY.year),
-    )
-
-
-# --------------------------------------------------------------------------
-# pages
-# --------------------------------------------------------------------------
-
-
-def render_sheet_row(sheet: "Sheet") -> str:
-    return render(
-        "partial_sheet_row.html",
-        AREA=esc(sheet.area),
-        TITLE=esc(sheet.title),
-        URL=esc(sheet.url),
-        DEK=esc(sheet.dek),
-        TAGS=tag_links(sheet.tags),
-        UPDATED=esc(human_date(sheet.updated)),
-    )
-
-
-def build_home() -> None:
-    featured = sorted(
-        [w for w in WORK if w.get("featured")], key=lambda w: w.get("order", 99)
-    )[:4]
-
-    work_rows = []
-    for i, item in enumerate(featured, start=1):
-        work_rows.append(
-            render(
-                "partial_work_row.html",
-                IDX=f"{i:02d}",
-                TITLE=esc(item["title"]),
-                URL=esc(item["anchor"]),
-                SUMMARY=esc(item["summary"]),
-                META=esc(item["meta"]),
-                TAGS=tag_links(item["tags"], limit=4),
-            )
-        )
-
-    writing_rows = []
-    for post in PUBLISHED[:3]:
-        writing_rows.append(
-            render(
-                "partial_post_row.html",
-                DATE=esc(human_date(post.date)),
-                DATETIME=post.date.isoformat(),
-                TITLE=esc(post.title),
-                URL=esc(post.url),
-                DEK=esc(post.dek),
-                TAGS=tag_links(post.tags),
-                MINUTES=f"{post.minutes} min",
-                DATA_TAGS=esc(" ".join(post.tags)),
-            )
-        )
-
-    sheet_rows = []
-    for sheet in SHEETS[:3]:
-        sheet_rows.append(render_sheet_row(sheet))
-
-    main = render(
-        "home.html",
-        WORK_ROWS="".join(work_rows),
-        WRITING_ROWS="".join(writing_rows),
-        SHEET_ROWS="".join(sheet_rows),
-        POST_COUNT=str(len(PUBLISHED)),
-        WORK_COUNT=str(len(WORK)),
-        YEAR=str(TODAY.year),
-    )
-    write(
-        OUT / "index.html",
-        page(
-            path="/",
-            title=SITE["sitename"],
-            description=SITE["description"],
-            main=main,
-            active="home",
-            body_class="page-home",
-        ),
-    )
-
-
-REPOS = [
-    ("llm-gateway", "https://github.com/ave-x/llm-gateway", "own"),
-    ("skybridge", "https://github.com/ave-x/skybridge", "own"),
-    ("daymark", "https://github.com/ave-x/daymark", "own"),
-    ("GlexN3t", "https://github.com/ave-x/GlexN3t", "own"),
-    ("mavwire", "https://github.com/ave-x/mavwire", "own"),
-    ("authz-diff", "https://github.com/ave-x/authz-diff", "own"),
-    ("loggap", "https://github.com/ave-x/loggap", "own"),
-    ("rulegym", "https://github.com/ave-x/rulegym", "own"),
-    ("mcp-scope", "https://github.com/ave-x/mcp-scope", "own"),
-]
-
-
-def link_arrow(url: str, label: str) -> str:
-    if not url:
-        return ""
-    return f'<a class="arrow arrow--quiet" href="{esc(url)}">{esc(label)}</a>'
-
-
-def build_projects() -> None:
-    rows = []
-    for i, item in enumerate(sorted(WORK, key=lambda w: w.get("order", 99)), start=1):
-        rows.append(
-            render(
-                "partial_work_card.html",
-                IDX=f"{i:02d}",
-                TITLE=esc(item["title"]),
-                SLUG=esc(item["slug"]),
-                SUMMARY=esc(item["summary"]),
-                BODY=item["body_html"],
-                META=esc(item["meta"]),
-                TAGS=tag_links(item["tags"]),
-                LINK=link_arrow(item.get("link", ""), item.get("linkLabel", "source")),
-            )
-        )
-    repo_links = "".join(
-        f'<a class="repo" href="{esc(url)}" rel="noopener">'
-        f'<span class="repo__name">{esc(name)}</span>'
-        f'<span class="repo__tag">{esc(tag)}</span></a>'
-        for name, url, tag in REPOS
-    )
-    main = render(
-        "projects.html",
-        ROWS="".join(rows),
-        REPOS=repo_links,
-        COUNT=str(len(WORK)),
-    )
-    write(
-        OUT / "research" / "index.html",
-        page(
-            path="/research/",
-            title=f"Research — {SITE['sitename']}",
-            description="Purple-team tooling, built and tested: offensive web testing, telemetry auditing, detection-rule unit tests, MCP scope auditing, and drone firmware protocol work.",
-            main=main,
-            active="projects",
-            body_class="page-projects",
-        ),
-    )
-
-
-def build_writing() -> None:
-    filters = "".join(
-        f'<button class="chip" type="button" data-tag="{esc(t)}" aria-pressed="false">'
-        f"{esc(tag_label(t))}</button>"
-        for t in POST_TAGS
-    )
-    rows = []
-    for post in PUBLISHED:
-        rows.append(
-            render(
-                "partial_post_row.html",
-                DATE=esc(human_date(post.date)),
-                DATETIME=post.date.isoformat(),
-                TITLE=esc(post.title),
-                URL=esc(post.url),
-                DEK=esc(post.dek),
-                TAGS=tag_links(post.tags),
-                MINUTES=f"{post.minutes} min",
-                DATA_TAGS=esc(" ".join(post.tags)),
-            )
-        )
-    main = render(
-        "writing.html",
-        ROWS="".join(rows),
-        COUNT=str(len(PUBLISHED)),
-        FILTERS=filters,
-    )
-    write(
-        OUT / "analysis" / "index.html",
-        page(
-            path="/analysis/",
-            title=f"Analysis — {SITE['sitename']}",
-            description="Notes on offensive testing, detection engineering, AI systems and the hardware in between.",
-            main=main,
-            active="writing",
-            body_class="page-writing",
-        ),
-    )
-
-
-def toc_html(headings) -> str:
-    parts = []
-    for lvl, hid, text in headings:
-        if lvl != 2:
-            continue
-        label = re.sub(r"[`*]", "", text)
-        parts.append(f'<a class="toc__link toc__link--h{lvl}" href="#{hid}">{esc(label)}</a>')
-    if len(parts) < 2:
-        return ""
-    return (
-        '<nav class="toc" aria-label="On this page">'
-        f'<p class="toc__head">On this page</p>{"".join(parts)}</nav>'
-    )
-
-
-def build_posts() -> None:
-    for idx, post in enumerate(PUBLISHED):
-        newer = PUBLISHED[idx - 1] if idx > 0 else None
-        older = PUBLISHED[idx + 1] if idx + 1 < len(PUBLISHED) else None
-
-        toc = toc_html(post.headings)
-
-        nav_items = []
-        if newer:
-            nav_items.append(
-                f'<a class="pager__item" href="{newer.url}">'
-                f'<span class="pager__dir">Newer</span>'
-                f'<span class="pager__title">{esc(newer.title)}</span></a>'
-            )
-        if older:
-            nav_items.append(
-                f'<a class="pager__item pager__item--next" href="{older.url}">'
-                f'<span class="pager__dir">Older</span>'
-                f'<span class="pager__title">{esc(older.title)}</span></a>'
-            )
-
-        updated = (
-            f'<span class="sep">·</span>updated {human_date(post.updated)}'
-            if post.updated
-            else ""
-        )
-
-        main = render(
-            "post.html",
-            TITLE=esc(post.title),
-            DEK=esc(post.dek),
-            DATE=esc(human_date(post.date)),
-            DATETIME=post.date.isoformat(),
-            UPDATED=updated,
-            MINUTES=f"{post.minutes} min",
-            TAGS=tag_links(post.tags),
-            BODY=post.body_html,
-            TOC=toc,
-            PAGER="".join(nav_items),
-            COVER="",
-        )
-
-        ld = {
-            "@context": "https://schema.org",
-            "@type": "BlogPosting",
-            "headline": post.title,
-            "description": post.dek,
-            "datePublished": post.date.isoformat(),
-            "dateModified": (post.updated or post.date).isoformat(),
-            "author": {"@type": "Person", "name": SITE["name"], "url": SITE["url"]},
-            "publisher": {"@type": "Person", "name": SITE["name"]},
-            "mainEntityOfPage": SITE["url"].rstrip("/") + post.url,
-            "keywords": ", ".join(tag_label(t) for t in post.tags),
-            "wordCount": post.words,
-        }
-
-        write(
-            OUT / post.url.strip("/") / "index.html",
-            page(
-                path=post.url,
-                title=f"{post.title} — {SITE['sitename']}",
-                description=post.dek,
-                main=main,
-                active="writing",
-                og_type="article",
-                body_class="page-post",
-                ld=ld,
-            ),
-        )
-
-
-def build_cheatsheets() -> None:
-    rows = "".join(render_sheet_row(sheet) for sheet in SHEETS)
-    main = render("cheatsheets.html", ROWS=rows)
-    write(
-        OUT / "ctf-writeups" / "index.html",
-        page(
-            path="/ctf-writeups/",
-            title=f"CTF Writeups — {SITE['sitename']}",
-            description="Desk references for testing and detection: authorization logging, MCP server review, MAVLink v2 frames.",
-            main=main,
-            active="cheatsheets",
-            body_class="page-cheatsheets",
-        ),
-    )
-
-    for sheet in SHEETS:
-        ld = {
-            "@context": "https://schema.org",
-            "@type": "TechArticle",
-            "headline": sheet.title,
-            "description": sheet.dek,
-            "datePublished": sheet.date.isoformat(),
-            "dateModified": sheet.updated.isoformat(),
-            "author": {"@type": "Person", "name": SITE["name"], "url": SITE["url"]},
-            "mainEntityOfPage": SITE["url"].rstrip("/") + sheet.url,
-            "keywords": ", ".join(tag_label(t) for t in sheet.tags),
-        }
-        main = render(
-            "cheatsheet.html",
-            AREA=esc(sheet.area),
-            TITLE=esc(sheet.title),
-            DEK=esc(sheet.dek),
-            UPDATED=esc(human_date(sheet.updated)),
-            MINUTES=str(sheet.minutes),
-            TAGS=tag_links(sheet.tags),
-            TOC=toc_html(sheet.headings),
-            BODY=sheet.body_html,
-        )
-        write(
-            OUT / sheet.url.strip("/") / "index.html",
-            page(
-                path=sheet.url,
-                title=f"{sheet.title} — {SITE['sitename']}",
-                description=sheet.dek,
-                main=main,
-                active="cheatsheets",
-                og_type="article",
-                body_class="page-sheet",
-                ld=ld,
-            ),
-        )
-
-
-def build_tags() -> None:
-    groups: dict[str, list[str]] = {"offense": [], "defense": [], "field": [], "other": []}
-    for tag in ALL_TAGS:
-        groups[tag_kind(tag)].append(tag)
-
-    labels = {
-        "offense": ("Offense", "attack surfaces and testing"),
-        "defense": ("Defense", "detection, response and hardening"),
-        "field": ("Field", "hardware, protocols, embedded"),
-        "other": ("Other", "everything else"),
-    }
-
-    sections = []
-    for kind in ("offense", "defense", "field", "other"):
-        if not groups[kind]:
-            continue
-        title, sub = labels[kind]
-        items = "".join(
-            f'<a class="tagrow" href="/tags/{esc(tag)}/">'
-            f'<span class="tagrow__label">{esc(tag_label(tag))}</span>'
-            f'<span class="tagrow__count">{len(TAG_INDEX.get(tag, [])) + len(TAG_WORK.get(tag, [])) + len(TAG_SHEETS.get(tag, [])):02d}</span></a>'
-            for tag in sorted(groups[kind], key=lambda t: tag_label(t).lower())
-        )
-        sections.append(
-            f'<section class="tag-group tag-group--{kind}"><header><h2>{esc(title)}</h2>'
-            f"<p>{esc(sub)}</p></header><div class=\"tagrows\">{items}</div></section>"
-        )
-
-    main = render("tags.html", SECTIONS="".join(sections), COUNT=str(len(ALL_TAGS)))
-    write(
-        OUT / "tags" / "index.html",
-        page(
-            path="/tags/",
-            title=f"Tags — {SITE['sitename']}",
-            description="Every tag on the site, sorted into offense, defense and field notes.",
-            main=main,
-            active="tags",
-            body_class="page-tags",
-        ),
-    )
-
-    for tag in ALL_TAGS:
-        posts = TAG_INDEX.get(tag, [])
-        projects = TAG_WORK.get(tag, [])
-        sheets = TAG_SHEETS.get(tag, [])
-        total = len(posts) + len(projects) + len(sheets)
-
-        post_rows = "".join(
-            render(
-                "partial_post_row.html",
-                DATE=esc(human_date(p.date)),
-                DATETIME=p.date.isoformat(),
-                TITLE=esc(p.title),
-                URL=esc(p.url),
-                DEK=esc(p.dek),
-                TAGS=tag_links(p.tags),
-                MINUTES=f"{p.minutes} min",
-                DATA_TAGS=esc(" ".join(p.tags)),
-            )
-            for p in posts
-        )
-
-        project_html = ""
-        if projects:
-            proj_rows = "".join(
-                render(
-                    "partial_work_row.html",
-                    IDX=f"{i:02d}",
-                    TITLE=esc(project["title"]),
-                    URL=esc(project["anchor"]),
-                    SUMMARY=esc(project["summary"]),
-                    META=esc(project["meta"]),
-                    TAGS=tag_links(project["tags"]),
-                )
-                for i, project in enumerate(projects, start=1)
-            )
-            project_html = (
-                '<h2 class="tag-sub">Research</h2><div class="list">'
-                + proj_rows
-                + "</div>"
-            )
-
-        sheet_html = ""
-        if sheets:
-            sheet_rows = "".join(render_sheet_row(sheet) for sheet in sheets)
-            sheet_html = (
-                '<h2 class="tag-sub">CTF Writeups</h2><div class="list">'
-                + sheet_rows
-                + "</div>"
-            )
-
-        post_html = ""
-        if post_rows:
-            post_html = (
-                '<h2 class="tag-sub">Analysis</h2><div class="list">' + post_rows + "</div>"
-            )
-
-        main = render(
-            "tag.html",
-            TAG=esc(tag_label(tag)),
-            COUNT=str(total),
-            PROJECTS=project_html,
-            SHEETS=sheet_html,
-            POSTS=post_html,
-        )
-        write(
-            OUT / "tags" / tag / "index.html",
-            page(
-                path=f"/tags/{tag}/",
-                title=f"{tag_label(tag)} — {SITE['sitename']}",
-                description=f"Analysis and research tagged {tag_label(tag)}.",
-                main=main,
-                active="tags",
-            ),
-        )
-
-
-def load_page(name: str) -> tuple[dict, str]:
-    meta, body = parse_front_matter(
-        (CONTENT / "pages" / f"{name}.md").read_text(encoding="utf-8")
-    )
-    body_html, _ = md_to_html(body)
-    return meta, body_html
-
-
-WASH_ABOUT = """
-<img class="wash wash--one" src="/assets/img/wash-stair.jpg" alt="" loading="lazy" decoding="async">
-<img class="wash wash--two" src="/assets/img/wash-store.jpg" alt="" loading="lazy" decoding="async">
-"""
-
-FACTS_ABOUT = """
-<dl>
-  <dt>Based in</dt>
-  <dd>Egypt</dd>
-  <dt>Focus</dt>
-  <dd>Purple team · detection engineering</dd>
-  <dt>Platforms</dt>
-  <dd>HackerOne, Bugcrowd, Intigriti</dd>
-  <dt>Certifications</dt>
-  <dd>CRTP, eMAPT — in progress</dd>
-  <dt>Languages</dt>
-  <dd>Arabic (native), English (C1), German (A1)</dd>
-  <dt>Status</dt>
-  <dd>Open to security roles</dd>
-</dl>
-<p class="tiny">Updated 26 nov 2026</p>
+    """Assemble one complete document."""
+    v = VERSION
+    full_title = esc(SITE["docTitle"]) if title is None else esc(title)
+    canonical = SITE["url"] + path
+    ld_block = jsonld(ld) if ld else ""
+    prog = '<div class="progress" aria-hidden="true"><span id="progress-bar"></span></div>\n' if progress else ""
+    footer = "\n" + colophon() if with_colophon else ""
+    return f"""<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>{full_title}</title>
+<meta name="description" content="{esc(desc)}">
+<link rel="canonical" href="{esc(canonical)}">
+<meta property="og:site_name" content="{esc(SITE['wordmark']['name'])}">
+<meta property="og:type" content="{og_type}">
+<meta property="og:title" content="{full_title}">
+<meta property="og:description" content="{esc(desc)}">
+<meta property="og:url" content="{esc(canonical)}">
+<meta property="og:image" content="{SITE['url']}/assets/og.png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:title" content="{full_title}">
+<meta name="twitter:description" content="{esc(desc)}">
+<meta name="twitter:image" content="{SITE['url']}/assets/og.png">
+<meta name="theme-color" content="#f5f1e8">
+<meta name="color-scheme" content="light dark">
+<link rel="icon" href="/assets/favicon.svg" type="image/svg+xml">
+<link rel="icon" href="/assets/favicon-32.png" sizes="32x32" type="image/png">
+<link rel="apple-touch-icon" href="/assets/apple-touch-icon.png">
+<link rel="manifest" href="/site.webmanifest">
+<link rel="alternate" type="application/rss+xml" title="avex — analysis" href="/feed.xml">
+<script>try{{var t=localStorage.getItem("avex-theme");if(t==="night")document.documentElement.dataset.theme="night"}}catch(e){{}}</script>
+<link rel="stylesheet" href="/assets/site.css?v={v}">
+{ld_block}
+<meta name="generator" content="hand-written html, python3 build.py">
+</head>
+<body class="{body_class}">
+{masthead(active)}
+<main id="main">
+{prog}{main}
+</main>{footer}
+<script src="/assets/site.js?v={v}" defer></script>
+</body>
+</html>
 """
 
 
-def build_about() -> None:
-    meta, body_html = load_page("about")
-    main = render(
-        "page.html",
-        KICKER="About",
-        TITLE=esc("Abdelrahman Khaled"),
-        LEDE="Security engineer working both sides of the table. Two years of testing, a habit of asking what the logs saw.",
-        BODY=body_html,
-        FACTS=FACTS_ABOUT,
-        WASH="",
-        GRID_CLASS="page-grid",
-    )
-    write(
-        OUT / "about" / "index.html",
-        page(
-            path="/about/",
-            title=f"About — {SITE['sitename']}",
-            description="Abdelrahman Khaled (avex) — purple team security engineer: offensive testing across web, API, Active Directory, Android and AI systems, plus detection engineering.",
-            main=main,
-            active="about",
-            body_class="page-about",
-        ),
-    )
+# -------------------------------------------------------------- home page
 
 
-def build_others() -> None:
-    main = render("others.html")
-    write(
-        OUT / "others" / "index.html",
-        page(
-            path="/others/",
-            title=f"Others — {SITE['sitename']}",
-            description="Others — avex.",
-            main=main,
-            active="others",
-            body_class="page-others",
-        ),
+def build_home() -> str:
+    rec = HOME["record"]
+    rows = "".join(f"<div><dt>{esc(r['k'])}</dt><dd>{esc(r['v'])}</dd></div>" for r in rec["rows"])
+    # the lede is printed as a statement plus its supporting sentence
+    m = re.match(r"(.+?\.)\s+(.+)", HOME["lede"], re.S)
+    statement, sub = (m.group(1), m.group(2)) if m else (HOME["lede"], "")
+
+    sections = [
+        ("01", "/research/", RESEARCH["title"], RESEARCH["lede"], plural(len(RESEARCH_ITEMS), "entry")),
+        ("02", "/analysis/", POSTS_FILE["title"], POSTS_FILE["lede"], plural(len(POSTS), "post")),
+        ("03", "/ctf-writeups/", WRITEUPS["title"], WRITEUPS["lede"], plural(len(SHEETS), "note")),
+        ("04", "/others/", PAGES["others"]["title"], PAGES["others"]["empty"], "—"),
+    ]
+    total_entries = len(RESEARCH_ITEMS) + len(POSTS) + len(SHEETS)
+    rows_html = "".join(
+        f'''<a class="trow" href="{href}">
+  <span class="trow__num">{num}</span>
+  <span class="trow__title">{esc(title)}</span>
+  <span class="trow__dots" aria-hidden="true"></span>
+  <span class="trow__count">{esc(count)}</span>
+  <span class="trow__desc">{esc(desc)}</span>
+</a>'''
+        for num, href, title, desc, count in sections
     )
 
+    main = f'''<section class="hero sheet">
+  <h1 class="sr-only">{esc(SITE['name'])}</h1>
+  <div class="hero__main">
+    <p class="kicker">{esc(HOME['kicker'])}</p>
+    <p class="hero__lede">{esc(statement)}</p>
+    {f'<p class="hero__sub">{esc(sub)}</p>' if sub else ''}
+    <p class="hero__signal">
+      <span><b class="dot" aria-hidden="true"></b>{esc(HOME['where'])}</span>
+    </p>
+  </div>
+</section>
 
-CONTACTS = [
-    ("Hack The Box", SITE["links"]["htb"], "profile, machines, writeups"),
-    ("HackerOne", SITE["links"]["hackerone"], "@glex"),
-    ("Bugcrowd", SITE["links"]["bugcrowd"], "h/glex"),
-    ("LinkedIn", SITE["links"]["linkedin"], "abdelrahmankhaled"),
-    ("GitHub", SITE["links"]["github"], "@ave-x"),
-]
+<section class="record-strip sheet" aria-label="Record">
+  <div class="record-strip__head"><span class="label">{esc(rec['head'][0])}</span><span class="mono">{esc(rec['head'][1])}</span></div>
+  <dl class="record-strip__grid">
+    {rows}
+  </dl>
+  <p class="record-strip__foot"><span><b class="dot dot--open" aria-hidden="true"></b>{esc(rec['status'])}</span><a href="mailto:{esc(SITE['email'])}">Email</a></p>
+</section>
 
+<section class="contents sheet" aria-label="Index">
+  <div class="contents__head"><span class="label">Index</span><span class="mono">{plural(total_entries, "entry")}</span></div>
+  {rows_html}
+</section>'''
 
-def build_contact() -> None:
-    rows = "".join(
-        f'<a class="contact-row" href="{esc(href)}">'
-        f'<span class="contact-row__label">{esc(label)}</span>'
-        f'<span class="contact-row__handle">{esc(handle)}</span>'
-        f'<span class="contact-row__arrow" aria-hidden="true">'
-        f'{"→" if href.startswith("/") else "↗"}</span></a>'
-        for label, href, handle in CONTACTS
-    )
-    main = render(
-        "contact.html",
-        EMAIL=esc(SITE["email"]),
-        CONTACT_ROWS=rows,
-    )
-    write(
-        OUT / "contact" / "index.html",
-        page(
-            path="/contact/",
-            title=f"Contact — {SITE['sitename']}",
-            description="Email, LinkedIn, GitHub, Hack The Box, HackerOne and Bugcrowd. Open to purple-team, detection and application security work.",
-            main=main,
-            active="contact",
-            body_class="page-contact",
-        ),
-    )
-
-
-def build_404() -> None:
-    main = render("404.html")
-    write(
-        OUT / "404.html",
-        page(
-            path="/404.html",
-            title=f"Not found — {SITE['sitename']}",
-            description="That page is not here.",
-            main=main,
-        ),
-    )
-
-
-def build_redirects() -> None:
-    redirects = {
-        "work": "/research/",
-        "work/": "/research/",
-        "blog": "/analysis/",
-        "blog/hello-world.html": "/analysis/",
-        "blog/": "/analysis/",
-        "projects": "/research/",
-        "projects/": "/research/",
-        "writing": "/analysis/",
-        "writing/": "/analysis/",
-        "cheatsheets": "/ctf-writeups/",
-        "cheatsheets/": "/ctf-writeups/",
+    ld = {
+        "@context": "https://schema.org",
+        "@graph": [
+            {k: v for k, v in PERSON_LD.items() if k != "@context"},
+            {
+                "@type": "WebSite",
+                "name": SITE["docTitle"],
+                "url": SITE["url"],
+                "author": {"@type": "Person", "name": SITE["name"]},
+                "inLanguage": "en",
+            },
+        ],
     }
-    for post in PUBLISHED:
-        redirects[f"writing/{post.slug}"] = f"/analysis/{post.slug}/"
-    for sheet in SHEETS:
-        redirects[f"cheatsheets/{sheet.slug}"] = f"/ctf-writeups/{sheet.slug}/"
-    for src, dest in redirects.items():
-        target = OUT / (src if src.endswith(".html") else src + "/index.html")
-        write(
-            target,
-            render(
-                "redirect.html",
-                DEST=esc(dest),
-                ABSOLUTE=esc(SITE["url"].rstrip("/") + dest),
-            ),
-        )
+    return page(
+        title=None,
+        desc=SITE["description"],
+        path="/",
+        body_class="page-home",
+        main=main,
+        active="home",
+        ld=ld,
+    )
 
 
-def build_feed() -> None:
-    entries = []
-    for post in PUBLISHED[:50]:
-        published = dt.datetime.combine(post.date, dt.time(9, 0), tzinfo=dt.timezone.utc)
-        entries.append(
-            f"""<item>
-  <title>{esc(post.title)}</title>
-  <link>{SITE['url'].rstrip('/')}{post.url}</link>
-  <guid isPermaLink="true">{SITE['url'].rstrip('/')}{post.url}</guid>
-  <pubDate>{format_datetime(published)}</pubDate>
-  <description>{esc(post.dek)}</description>
-  <content:encoded><![CDATA[{post.body_html}]]></content:encoded>
-</item>"""
+# ---------------------------------------------------------- research page
+
+
+def research_entry(item: dict, i: int) -> str:
+    parts = ""
+    for part in item["parts"]:
+        if part["label"]:
+            parts += f'<h4>{esc(part["label"])}</h4>\n{part["html"]}\n'
+        else:
+            parts += part["html"] + "\n"
+    foot = ""
+    if item.get("link"):
+        foot = f'<p class="entry__foot"><a class="entry__repo" href="{esc(item["link"]["href"])}" rel="noopener">{esc(item["link"]["label"])}</a></p>'
+    return f'''<article class="sheet entry" id="{esc(item['slug'])}">
+  <header class="entry__head">
+    <div class="entry__meta"><span class="entry__num">{idx_attr(i)}</span><span class="entry__kind">{esc(item['meta'])}</span>{tag_html(item['tags'])}</div>
+    <h2 class="entry__title">{esc(item['title'])}</h2>
+    <p class="entry__summary">{esc(item['summary'])}</p>
+  </header>
+  <div class="entry__body">
+{parts.strip()}
+  </div>
+  {foot}
+</article>'''
+
+
+def build_research() -> str:
+    years = sorted({m["meta"].split("·")[-1].strip() for m in RESEARCH_ITEMS if "·" in m["meta"]})
+    span = f"{years[0]} — {years[-1]}" if len(years) > 1 else (years[0] if years else "")
+
+    index_items = "".join(
+        f'<li><a href="#{esc(it["slug"])}"><span class="rn">{idx_attr(i)}</span>'
+        f'<span class="rt">{esc(it["title"])}</span><span class="rd" aria-hidden="true"></span>'
+        f'<span class="rm">{esc(it["meta"])}</span></a></li>'
+        for i, it in enumerate(RESEARCH_ITEMS, 1)
+    )
+    entries = "\n".join(research_entry(it, i) for i, it in enumerate(RESEARCH_ITEMS, 1))
+    repos = "".join(
+        f'<a class="repo" href="{esc(r["href"])}" rel="noopener"><span class="repo__name">{esc(r["name"])}</span><span class="repo__kind">{esc(r["kind"])}</span></a>'
+        for r in RESEARCH["repos"]
+    )
+    main = f'''<header class="sheet page-head">
+  <h1 class="page-title">{esc(RESEARCH['title'])}</h1>
+  <p class="page-lede">{esc(RESEARCH['lede'])}</p>
+  <div class="page-meta"><span class="label">{plural(len(RESEARCH_ITEMS), "entry")}</span><span class="mono">{esc(span)}</span></div>
+</header>
+
+<nav class="sheet rindex" aria-label="Entries on this page">
+  <div class="contents__head"><span class="label">Index</span><span class="mono">01 — {idx_attr(len(RESEARCH_ITEMS))}</span></div>
+  <ol>
+{index_items}
+  </ol>
+</nav>
+
+{entries}
+
+<section class="sheet repos" aria-label="Repositories">
+  <div class="contents__head"><span class="label">{esc(RESEARCH['reposHead'])}</span><span class="mono">{len(RESEARCH['repos'])}</span></div>
+  <div class="repos__grid">{repos}</div>
+</section>'''
+
+    ld = {
+        "@context": "https://schema.org",
+        "@type": "CollectionPage",
+        "name": RESEARCH["title"],
+        "description": RESEARCH["desc"],
+        "url": SITE["url"] + "/research/",
+        "mainEntity": [
+            {"@type": "CreativeWork", "name": it["title"], "description": it["summary"], "url": SITE["url"] + "/research/#" + it["slug"]}
+            for it in RESEARCH_ITEMS
+        ],
+    }
+    return page(
+        title=f"Research — {SITE['docTitle']}",
+        desc=RESEARCH["desc"],
+        path="/research/",
+        body_class="page-research",
+        main=main,
+        active="research",
+        ld=ld,
+    )
+
+
+# ------------------------------------------------------------- list rows
+
+
+def post_row(post: dict) -> str:
+    tags = " ".join(post["tags"])
+    mins = post["readText"].replace(" read", "")
+    return f'''<article class="prow" data-tags="{esc(tags)}">
+  <time class="prow__date" datetime="{esc(post['date'])}">{esc(post['dateText'])}</time>
+  <div class="prow__body">
+    <h3 class="prow__title"><a href="/analysis/{esc(post['slug'])}/">{esc(post['title'])}</a></h3>
+    <p class="prow__dek">{esc(post['dek'])}</p>
+    {tag_html(post['tags'])}
+  </div>
+  <p class="prow__meta">{esc(mins)}</p>
+</article>'''
+
+
+def sheet_row(sheet: dict) -> str:
+    return f'''<article class="prow">
+  <span class="prow__area"><span class="area" data-group="{area_group(sheet['area'])}">{esc(sheet['area'])}</span></span>
+  <div class="prow__body">
+    <h3 class="prow__title"><a href="/ctf-writeups/{esc(sheet['slug'])}/">{esc(sheet['title'])}</a></h3>
+    <p class="prow__dek">{esc(sheet['dek'])}</p>
+    {tag_html(sheet['tags'])}
+  </div>
+  <p class="prow__meta">{esc(sheet['updatedText'])}</p>
+</article>'''
+
+
+def build_analysis() -> str:
+    chips = "".join(
+        f'<button class="chip" type="button" data-tag="{esc(k)}" aria-pressed="false">{esc(tag_label(k))}</button>'
+        for k in sorted({k for p in POSTS for k in p["tags"]}, key=lambda k: k)
+    )
+    rows = "\n".join(post_row(p) for p in POSTS)
+    years = sorted({p["date"][:4] for p in POSTS})
+    span = f"{years[0]} — {years[-1]}" if len(years) > 1 else years[0]
+    main = f'''<header class="sheet page-head">
+  <h1 class="page-title">{esc(POSTS_FILE['title'])}</h1>
+  <p class="page-lede">{esc(POSTS_FILE['lede'])}</p>
+  <div class="page-meta"><span class="label">{plural(len(POSTS), "post")}</span><span class="mono">{esc(span)}</span></div>
+</header>
+
+<div class="sheet">
+  <div class="filter">
+    <span class="label">Filter</span>
+    <p class="filter__status" id="filter-status" aria-live="polite">{plural(len(POSTS), "post")}</p>
+    <button class="chip is-on" type="button" data-tag="" aria-pressed="true">All</button>
+    {chips}
+  </div>
+  <div id="post-list">
+{rows}
+  </div>
+  <p class="filter__empty" id="filter-empty" hidden>Nothing filed under that tag yet.</p>
+</div>'''
+
+    ld = {
+        "@context": "https://schema.org",
+        "@type": "CollectionPage",
+        "name": POSTS_FILE["title"],
+        "description": POSTS_FILE["desc"],
+        "url": SITE["url"] + "/analysis/",
+        "mainEntity": [
+            {"@type": "BlogPosting", "headline": p["title"], "url": SITE["url"] + "/analysis/" + p["slug"] + "/", "datePublished": p["date"]}
+            for p in POSTS
+        ],
+    }
+    return page(
+        title=f"Analysis — {SITE['docTitle']}",
+        desc=POSTS_FILE["desc"],
+        path="/analysis/",
+        body_class="page-analysis",
+        main=main,
+        active="analysis",
+        ld=ld,
+    )
+
+
+def build_writeups() -> str:
+    rows = "\n".join(sheet_row(s) for s in SHEETS)
+    years = sorted({s["date"][:4] for s in SHEETS if s.get("date")})
+    span = f"{years[0]} — {years[-1]}" if len(years) > 1 else (years[0] if years else "")
+    main = f'''<header class="sheet page-head">
+  <h1 class="page-title">{esc(WRITEUPS['title'])}</h1>
+  <p class="page-lede">{esc(WRITEUPS['lede'])}</p>
+  <div class="page-meta"><span class="label">{plural(len(SHEETS), "note")}</span><span class="mono">{esc(span)}</span></div>
+</header>
+
+<div class="sheet">
+{rows}
+  <p class="feed-note">{WRITEUPS['note']}</p>
+</div>'''
+
+    ld = {
+        "@context": "https://schema.org",
+        "@type": "CollectionPage",
+        "name": WRITEUPS["title"],
+        "description": WRITEUPS["desc"],
+        "url": SITE["url"] + "/ctf-writeups/",
+    }
+    return page(
+        title=f"CTF Writeups — {SITE['docTitle']}",
+        desc=WRITEUPS["desc"],
+        path="/ctf-writeups/",
+        body_class="page-writeups",
+        main=main,
+        active="writeups",
+        ld=ld,
+    )
+
+
+# ------------------------------------------------------------- a reading page
+
+
+def toc_html(body: str) -> str:
+    entries = toc_from_body(body)
+    if len(entries) < 2:
+        return ""
+    items = "".join(
+        f'<li><a href="#{esc(i)}" data-toc><span class="toc__n">{idx_attr(n)}</span><span>{esc(t)}</span></a></li>'
+        for n, (i, t) in enumerate(entries, 1)
+    )
+    return f'''<aside class="rail">
+  <nav class="toc" aria-label="On this page">
+    <p class="toc__head">On this page</p>
+    <ol class="toc__list">{items}</ol>
+  </nav>
+</aside>'''
+
+
+def build_post(post: dict, newer: dict | None, older: dict | None) -> str:
+    pager_items = ""
+    if newer:
+        pager_items += f'''<a class="pager__item pager__item--prev" href="/analysis/{esc(newer['slug'])}/">
+    <span class="pager__dir">Newer</span>
+    <span class="pager__title">{esc(newer['title'])}</span>
+  </a>'''
+    if older:
+        pager_items += f'''<a class="pager__item pager__item--next" href="/analysis/{esc(older['slug'])}/">
+    <span class="pager__dir">Older</span>
+    <span class="pager__title">{esc(older['title'])}</span>
+  </a>'''
+    main = f'''<article class="post">
+  <header class="sheet post-head">
+    <p class="post-head__meta"><time datetime="{esc(post['date'])}">{esc(post['dateText'])}</time><span class="sep" aria-hidden="true">·</span><span>{esc(post['readText'])}</span></p>
+    <h1 class="post-title">{esc(post['title'])}</h1>
+    <p class="post-dek">{esc(post['dek'])}</p>
+    {tag_html(post['tags'])}
+  </header>
+
+  <div class="sheet post-grid">
+    <div class="prose" id="article-body">
+{post['body']}
+    </div>
+    {toc_html(post['body'])}
+  </div>
+
+  <footer class="sheet post-foot">
+    {f'<nav class="pager" aria-label="More analysis">{pager_items}</nav>' if pager_items else ''}
+    <p class="post-back backlink"><a href="/analysis/">Back to Analysis</a></p>
+  </footer>
+</article>'''
+    ld = {
+        "@context": "https://schema.org",
+        "@type": "BlogPosting",
+        "headline": post["title"],
+        "description": post["dek"],
+        "datePublished": post["date"],
+        "dateModified": post["date"],
+        "author": {"@type": "Person", "name": SITE["name"], "url": SITE["url"]},
+        "publisher": {"@type": "Person", "name": SITE["name"]},
+        "mainEntityOfPage": SITE["url"] + "/analysis/" + post["slug"] + "/",
+        "keywords": ", ".join(tag_label(k) for k in post["tags"]),
+        "wordCount": len(strip_tags(post["body"]).split()),
+    }
+    return page(
+        title=f"{post['title']} — {SITE['docTitle']}",
+        desc=post["dek"],
+        path=f"/analysis/{post['slug']}/",
+        body_class="page-post",
+        main=main,
+        active="analysis",
+        og_type="article",
+        ld=ld,
+        progress=True,
+    )
+
+
+def build_sheet(sheet: dict) -> str:
+    main = f'''<article class="post">
+  <header class="sheet post-head">
+    <p class="post-head__meta"><span>Cheatsheet</span><span class="sep" aria-hidden="true">·</span><span class="area" data-group="{area_group(sheet['area'])}">{esc(sheet['area'])}</span></p>
+    <h1 class="post-title">{esc(sheet['title'])}</h1>
+    <p class="post-dek">{esc(sheet['dek'])}</p>
+    <p class="sheet-meta">Updated {esc(sheet['updatedText'])}<span class="sep" aria-hidden="true">·</span>{esc(sheet['readText'])}</p>
+    {tag_html(sheet['tags'])}
+  </header>
+
+  <div class="sheet post-grid">
+    <div class="prose" id="article-body">
+{sheet['body']}
+    </div>
+    {toc_html(sheet['body'])}
+  </div>
+
+  <footer class="sheet post-foot">
+    <p class="post-back backlink"><a href="/ctf-writeups/">All CTF Writeups</a></p>
+  </footer>
+</article>'''
+    ld = {
+        "@context": "https://schema.org",
+        "@type": "TechArticle",
+        "headline": sheet["title"],
+        "description": sheet["dek"],
+        "dateModified": sheet["date"] or "",
+        "author": {"@type": "Person", "name": SITE["name"], "url": SITE["url"]},
+        "mainEntityOfPage": SITE["url"] + "/ctf-writeups/" + sheet["slug"] + "/",
+        "keywords": ", ".join(tag_label(k) for k in sheet["tags"]),
+    }
+    return page(
+        title=f"{sheet['title']} — {SITE['docTitle']}",
+        desc=sheet["dek"],
+        path=f"/ctf-writeups/{sheet['slug']}/",
+        body_class="page-sheet",
+        main=main,
+        active="writeups",
+        og_type="article",
+        ld=ld,
+        progress=True,
+    )
+
+
+# ------------------------------------------------------------------- tags
+
+
+def build_tags() -> str:
+    groups = ""
+    for g in TAG_GROUPS:
+        rows = "".join(
+            f'<li><a href="/tags/{esc(k)}/"><span class="tname">{esc(tag_label(k))}</span>'
+            f'<span class="ldots" aria-hidden="true"></span><span class="tcount">{idx_attr(TAG_TOTAL[k])}</span></a></li>'
+            for k in g["tags"]
         )
-    feed = f"""<?xml version="1.0" encoding="utf-8"?>
+        groups += f'''<section class="tgroup tgroup--{g['id']}">
+    <div class="tgroup__head"><h2>{esc(g['title'])}</h2><span class="tgroup__desc">{esc(g['desc'])}</span></div>
+    <ul class="tledger">{rows}</ul>
+  </section>'''
+    T = PAGES["tags"]
+    main = f'''<header class="sheet page-head">
+  <p class="kicker">{esc(T['kicker'])}</p>
+  <h1 class="page-title">{esc(T['title'])}</h1>
+  <p class="page-lede">{esc(T['lede'])}</p>
+</header>
+
+<div class="sheet">
+  <div class="tgroups">
+  {groups}
+  </div>
+  <p class="tag-total">{TAG_COUNT} tags in total.</p>
+</div>'''
+    return page(
+        title=f"Tags — {SITE['docTitle']}",
+        desc=T["desc"],
+        path="/tags/",
+        body_class="page-tags",
+        main=main,
+        ld={"@context": "https://schema.org", "@type": "CollectionPage", "name": "Tags", "url": SITE["url"] + "/tags/"},
+    )
+
+
+def erow(item: dict, n: int) -> str:
+    return f'''<article class="erow">
+  <span class="erow__num">{idx_attr(n)}</span>
+  <div>
+    <h3 class="erow__title"><a href="/research/#{esc(item['slug'])}">{esc(item['title'])}</a></h3>
+    <p class="erow__meta">{esc(item['meta'])}</p>
+    <p class="erow__desc">{esc(item['summary'])}</p>
+    {tag_html(item['tags'])}
+  </div>
+</article>'''
+
+
+def build_tag_page(key: str) -> str:
+    label = tag_label(key)
+    bucket = TAG_INDEX[key]
+    n = TAG_TOTAL[key]
+    body = ""
+    if bucket["research"]:
+        body += '<h2 class="tsub">Research</h2>\n' + "\n".join(erow(it, i) for i, it in enumerate(bucket["research"], 1))
+    if bucket["writeups"]:
+        body += '\n<h2 class="tsub">CTF Writeups</h2>\n' + "\n".join(sheet_row(s) for s in bucket["writeups"])
+    if bucket["posts"]:
+        body += '\n<h2 class="tsub">Analysis</h2>\n' + "\n".join(post_row(p) for p in bucket["posts"])
+    main = f'''<header class="sheet page-head">
+  <p class="kicker">Tag</p>
+  <h1 class="page-title">{esc(label)}</h1>
+  <p class="page-lede">{n} entries filed under this tag.</p>
+</header>
+
+<div class="sheet">
+{body}
+  <p class="more backlink"><a href="/tags/">All tags</a></p>
+</div>'''
+    return page(
+        title=f"{label} — {SITE['docTitle']}",
+        desc=f"Analysis and research tagged {label}.",
+        path=f"/tags/{key}/",
+        body_class="page-tag",
+        main=main,
+        ld={"@context": "https://schema.org", "@type": "CollectionPage", "name": label, "url": SITE["url"] + f"/tags/{key}/"},
+    )
+
+
+# ------------------------------------------------------- about, contact, etc
+
+
+def build_about() -> str:
+    A = PAGES["about"]
+    facts = "".join(f"<div><dt>{esc(f['k'])}</dt><dd>{esc(f['v'])}</dd></div>" for f in A["facts"])
+    main = f'''<header class="sheet page-head">
+  <p class="kicker">{esc(A['kicker'])}</p>
+  <h1 class="page-title">{esc(A['title'])}</h1>
+  <p class="page-lede">{esc(A['lede'])}</p>
+</header>
+
+<div class="sheet post-grid">
+  <div class="prose" id="article-body">
+{A['body']}
+  </div>
+  <aside class="rail facts" aria-label="Facts">
+    <dl>{facts}</dl>
+    <p class="tiny">{esc(A['updatedText'])}</p>
+  </aside>
+</div>'''
+    return page(
+        title=f"About — {SITE['docTitle']}",
+        desc=A["desc"],
+        path="/about/",
+        body_class="page-about",
+        main=main,
+        ld={"@context": "https://schema.org", "@type": "AboutPage", "mainEntity": {"@type": "Person", "name": SITE["name"]}, "url": SITE["url"] + "/about/"},
+    )
+
+
+def build_contact() -> str:
+    C = PAGES["contact"]
+    places = "".join(
+        f'<li><a class="place" href="{esc(r["href"])}" rel="noopener"><span class="place__label">{esc(r["label"])}</span><span class="place__handle">{esc(r["handle"])}</span><span class="place__arrow" aria-hidden="true">↗</span></a></li>'
+        for r in C["rows"]
+    )
+    notes = ""
+    for note in C["notes"]:
+        if "items" in note:
+            inner = "<ul>" + "".join(f"<li>{esc(i)}</li>" for i in note["items"]) + "</ul>"
+        else:
+            inner = "".join(f"<p>{p}</p>" for p in note["paras"])
+        notes += f'<div class="note"><h2>{esc(note["title"])}</h2>{inner}</div>'
+    main = f'''<header class="sheet page-head">
+  <p class="kicker">{esc(C['kicker'])}</p>
+  <h1 class="page-title">{esc(C['title'])}</h1>
+  <p class="page-lede">{esc(C['lede'])}</p>
+</header>
+
+<div class="sheet">
+  <div class="mailbox">
+    <p class="label">{esc(C['mailLabel'])}</p>
+    <a class="mailbox__addr" href="mailto:{esc(SITE['email'])}">{esc(SITE['email'])}</a>
+  </div>
+  <ul class="places">{places}</ul>
+  <div class="notes">{notes}</div>
+</div>'''
+    return page(
+        title=f"Contact — {SITE['docTitle']}",
+        desc=C["desc"],
+        path="/contact/",
+        body_class="page-contact",
+        main=main,
+        ld={"@context": "https://schema.org", "@type": "ContactPage", "url": SITE["url"] + "/contact/", "mainEntity": {"@type": "Person", "name": SITE["name"], "email": SITE["email"]}},
+    )
+
+
+def build_others() -> str:
+    O = PAGES["others"]
+    main = f'''<header class="sheet page-head">
+  <h1 class="page-title">{esc(O['title'])}</h1>
+</header>
+
+<div class="sheet">
+  <p class="empty">{esc(O['empty'])}</p>
+</div>'''
+    return page(
+        title=f"{O['title']} — {SITE['docTitle']}",
+        desc=O["desc"],
+        path="/others/",
+        body_class="page-others",
+        main=main,
+        active="others",
+        ld={"@context": "https://schema.org", "@type": "CollectionPage", "name": O["title"], "url": SITE["url"] + "/others/"},
+    )
+
+
+def build_404() -> str:
+    N = PAGES["notfound"]
+    links = "".join(f'<a href="{esc(l["href"])}">{esc(l["label"])}</a>' for l in N["links"])
+    main = f'''<section class="nf sheet">
+  <p class="kicker">{esc(N['kicker'])}</p>
+  <h1 class="nf__title">{esc(N['titleA'])}<br><em>{esc(N['titleB'])}</em></h1>
+  <p class="nf__copy">{esc(N['copy'])}</p>
+  <p class="nf__links">{links}</p>
+</section>'''
+    return page(
+        title=f"{N['docTitle']} — {SITE['docTitle']}",
+        desc=N["desc"],
+        path="/404.html",
+        body_class="page-404",
+        main=main,
+        ld=None,
+    )
+
+
+# ---------------------------------------------------------- feed and friends
+
+
+def build_feed() -> str:
+    now = datetime.now(timezone.utc)
+
+    def rfc(iso: str) -> str:
+        d = date.fromisoformat(iso)
+        return format_datetime(datetime(d.year, d.month, d.day, 9, 0, tzinfo=timezone.utc), usegmt=True)
+
+    items = ""
+    for p in POSTS:
+        items += f'''<item>
+  <title>{xesc(p['title'])}</title>
+  <link>{SITE['url']}/analysis/{p['slug']}/</link>
+  <guid isPermaLink="true">{SITE['url']}/analysis/{p['slug']}/</guid>
+  <pubDate>{rfc(p['date'])}</pubDate>
+  <description>{xesc(p['dek'])}</description>
+  <content:encoded><![CDATA[{p['body']}]]></content:encoded>
+</item>
+'''
+    return f'''<?xml version="1.0" encoding="utf-8"?>
 <rss version="2.0" xmlns:content="http://purl.org/rss/1.0/modules/content/" xmlns:atom="http://www.w3.org/2005/Atom">
 <channel>
-  <title>{esc(SITE['name'])} — analysis</title>
-  <link>{SITE['url'].rstrip('/')}/analysis/</link>
-  <description>{esc(SITE['description'])}</description>
+  <title>{xesc(SITE['name'])} — analysis</title>
+  <link>{SITE['url']}/analysis/</link>
+  <description>{xesc(SITE['description'])}</description>
   <language>en</language>
-  <lastBuildDate>{format_datetime(dt.datetime.now(dt.timezone.utc))}</lastBuildDate>
-  <atom:link href="{SITE['url'].rstrip('/')}/feed.xml" rel="self" type="application/rss+xml"/>
-{''.join(entries)}
-</channel>
+  <lastBuildDate>{format_datetime(now, usegmt=True)}</lastBuildDate>
+  <atom:link href="{SITE['url']}/feed.xml" rel="self" type="application/rss+xml"/>
+{items}</channel>
 </rss>
+'''
+
+
+def build_sitemap(paths) -> str:
+    newest = POSTS[0]["date"]
+    rows = "".join(
+        f"  <url><loc>{SITE['url']}{p}</loc><lastmod>{lastmod}</lastmod></url>\n"
+        for p, lastmod in paths
+    )
+    return f'''<?xml version="1.0" encoding="utf-8"?>
+<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">
+{rows}</urlset>
+'''
+
+
+ROBOTS = f"""User-agent: *
+Allow: /
+
+Sitemap: {SITE['url']}/sitemap.xml
 """
-    write(OUT / "feed.xml", feed)
 
 
-def build_sitemap() -> None:
-    urls = [
-        ("/", TODAY),
-        ("/research/", TODAY),
-        ("/analysis/", TODAY),
-        ("/ctf-writeups/", TODAY),
-        ("/tags/", TODAY),
-        ("/others/", TODAY),
-        ("/about/", TODAY),
-        ("/contact/", TODAY),
-    ]
-    urls += [(p.url, p.updated or p.date) for p in PUBLISHED]
-    urls += [(s.url, s.updated) for s in SHEETS]
-    urls += [(f"/tags/{t}/", TODAY) for t in ALL_TAGS]
-    body = "".join(
-        f"  <url><loc>{SITE['url'].rstrip('/')}{path}</loc>"
-        f"<lastmod>{d.isoformat()}</lastmod></url>\n"
-        for path, d in urls
-    )
-    write(
-        OUT / "sitemap.xml",
-        '<?xml version="1.0" encoding="utf-8"?>\n'
-        '<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n'
-        f"{body}</urlset>\n",
-    )
-
-
-def build_static_files() -> None:
-    write(
-        OUT / "robots.txt",
-        f"User-agent: *\nAllow: /\n\nSitemap: {SITE['url'].rstrip('/')}/sitemap.xml\n",
-    )
-    write(
-        OUT / "humans.txt",
-        f"""/* TEAM */
-  Security engineer: {SITE['name']} ({SITE['handle']})
+def build_humans() -> str:
+    return f"""/* TEAM */
+  Security engineer: Abdelrahman Khaled ({SITE['handle']})
   Contact: {SITE['email']}
   Location: {SITE['location']}
 
 /* SITE */
-  Last update: {TODAY.isoformat()}
+  Last update: {date.today().isoformat()}
   Language: English
   Doctype: HTML5
   Standards: hand-written HTML, CSS, vanilla JavaScript
   Components: none
   Software: python3 build.py
-  Photography: undated plates, no stock
-""",
-    )
-    expiry = TODAY.replace(year=TODAY.year + 1)
-    write(
-        OUT / ".well-known" / "security.txt",
-        f"""Contact: mailto:{SITE['email']}
-Expires: {expiry.isoformat()}T00:00:00.000Z
-Preferred-Languages: en, ar
-Canonical: {SITE['url'].rstrip('/')}/.well-known/security.txt
-Policy: {SITE['url'].rstrip('/')}/about/#reporting
-Hiring: {SITE['url'].rstrip('/')}/contact/
-""",
-    )
-    write(
-        OUT / "site.webmanifest",
-        json.dumps(
-            {
-                "name": f"{SITE['name']} — {SITE['sitename']}",
-                "short_name": SITE["handle"],
-                "description": SITE["description"],
-                "start_url": "/",
-                "display": "minimal-ui",
-                "background_color": "#0a0b0a",
-                "theme_color": "#0a0b0a",
-                "icons": [
-                    {"src": "/assets/icon-192.png", "sizes": "192x192", "type": "image/png"},
-                    {"src": "/assets/icon-512.png", "sizes": "512x512", "type": "image/png"},
-                ],
-            },
-            indent=2,
-        )
-        + "\n",
-    )
-    (OUT / ".nojekyll").write_text("", encoding="utf-8")
+"""
+
+
+def build_manifest() -> str:
+    return json.dumps(
+        {
+            "name": f"{SITE['name']} — {SITE['docTitle']}",
+            "short_name": SITE["wordmark"]["name"],
+            "description": SITE["description"],
+            "start_url": "/",
+            "display": "minimal-ui",
+            "background_color": "#f5f1e8",
+            "theme_color": "#f5f1e8",
+            "icons": [
+                {"src": "/assets/icon-192.png", "sizes": "192x192", "type": "image/png"},
+                {"src": "/assets/icon-512.png", "sizes": "512x512", "type": "image/png"},
+            ],
+        },
+        indent=2,
+        ensure_ascii=False,
+    ) + "\n"
+
+
+# --------------------------------------------------------------- assembling
+
+
+VERSION = fingerprint()
+
+
+def write(rel: str, text: str) -> None:
+    path = OUT / rel
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_text(text, encoding="utf-8")
 
 
 def copy_static() -> None:
+    assets_out = OUT / "assets"
+    if assets_out.exists():
+        shutil.rmtree(assets_out)
+    shutil.copytree(STATIC / "assets", assets_out)
+
+
+def build_all() -> list[tuple[str, str]]:
+    """Write every page; return [(url path, lastmod iso)] for the sitemap."""
     if OUT.exists():
         shutil.rmtree(OUT)
     OUT.mkdir(parents=True)
-    for src in STATIC.rglob("*"):
-        if src.is_dir():
-            continue
-        dest = OUT / src.relative_to(STATIC)
-        dest.parent.mkdir(parents=True, exist_ok=True)
-        shutil.copy2(src, dest)
+    copy_static()
+
+    pages: list[tuple[str, str]] = []
+    today = date.today().isoformat()
+    newest_post = POSTS[0]["date"]
+
+    write("index.html", build_home())
+    pages.append(("/", newest_post))
+
+    write("research/index.html", build_research())
+    pages.append(("/research/", today))
+
+    write("analysis/index.html", build_analysis())
+    pages.append(("/analysis/", newest_post))
+
+    for i, post in enumerate(POSTS):
+        newer = POSTS[i - 1] if i > 0 else None
+        older = POSTS[i + 1] if i + 1 < len(POSTS) else None
+        write(f"analysis/{post['slug']}/index.html", build_post(post, newer, older))
+        pages.append((f"/analysis/{post['slug']}/", post["date"]))
+
+    write("ctf-writeups/index.html", build_writeups())
+    pages.append(("/ctf-writeups/", max((s["date"] or today) for s in SHEETS)))
+
+    for sheet in SHEETS:
+        write(f"ctf-writeups/{sheet['slug']}/index.html", build_sheet(sheet))
+        pages.append((f"/ctf-writeups/{sheet['slug']}/", sheet["date"] or today))
+
+    write("others/index.html", build_others())
+    pages.append(("/others/", today))
+
+    write("about/index.html", build_about())
+    pages.append(("/about/", today))
+
+    write("contact/index.html", build_contact())
+    pages.append(("/contact/", today))
+
+    write("tags/index.html", build_tags())
+    pages.append(("/tags/", today))
+
+    for key in ALL_TAGS:
+        write(f"tags/{key}/index.html", build_tag_page(key))
+        pages.append((f"/tags/{key}/", today))
+
+    write("404.html", build_404())
+    write("feed.xml", build_feed())
+    write("sitemap.xml", build_sitemap(pages))
+    write("robots.txt", ROBOTS)
+    write("humans.txt", build_humans())
+    write("site.webmanifest", build_manifest())
+    write(".nojekyll", "")
+    return pages
 
 
-# --------------------------------------------------------------------------
-# link check
-# --------------------------------------------------------------------------
+# --------------------------------------------------- link and anchor check
 
 
 def check_links() -> list[str]:
+    """Every internal href and fragment must resolve inside site/."""
     problems: list[str] = []
-    for path in OUT.rglob("*.html"):
-        text = path.read_text(encoding="utf-8")
-        for href in re.findall(r'href="(/[^"#?]*)(?:[#?][^"]*)?"', text):
-            if href in {"", "/"}:
+    docs = {p: p.read_text(encoding="utf-8") for p in OUT.rglob("*.html")}
+    ids = {p: ids_in(text) for p, text in docs.items()}
+
+    def target_of(rel_url: str) -> Path | None:
+        clean = rel_url.split("#")[0].split("?")[0]
+        if not clean.startswith("/"):
+            return None
+        p = OUT / clean.lstrip("/")
+        if clean.endswith("/") or p.is_dir():
+            p = p / "index.html"
+        return p
+
+    for src, text in docs.items():
+        for href in re.findall(r'href="([^"]+)"', text):
+            if href.startswith(("http://", "https://", "mailto:", "data:", "tel:")):
                 continue
-            if href.endswith((".xml", ".txt", ".png", ".svg", ".jpg", ".webmanifest", ".ico")):
-                if not (OUT / href.lstrip("/")).exists():
-                    problems.append(f"{path.relative_to(OUT)} -> {href} (missing file)")
+            if not href.startswith("/") and not href.startswith("#"):
                 continue
-            candidate = OUT / href.lstrip("/")
-            if not (candidate / "index.html").exists() and not candidate.exists():
-                problems.append(f"{path.relative_to(OUT)} -> {href} (missing page)")
+            if href.startswith("#"):
+                frag = href[1:]
+                if frag and frag not in ids[src]:
+                    problems.append(f"{src.relative_to(OUT)} → missing anchor {href}")
+                continue
+            dest = target_of(href)
+            if dest is None or not dest.exists():
+                problems.append(f"{src.relative_to(OUT)} → missing target {href}")
+                continue
+            frag = href.split("#", 1)[1] if "#" in href else ""
+            if frag and dest in ids and frag not in ids[dest]:
+                problems.append(f"{src.relative_to(OUT)} → missing anchor {href}")
     return problems
 
 
-# --------------------------------------------------------------------------
-# main
-# --------------------------------------------------------------------------
+# ------------------------------------------------------------------- serve
 
-CSS_HASH = ""
-JS_HASH = ""
+
+def serve(port: int = 8123) -> None:
+    import http.server
+    import socketserver
+
+    class Handler(http.server.SimpleHTTPRequestHandler):
+        def __init__(self, *a, **kw):
+            super().__init__(*a, directory=str(OUT), **kw)
+
+        def log_message(self, *a):  # quiet
+            pass
+
+    with socketserver.TCPServer(("127.0.0.1", port), Handler) as httpd:
+        print(f"serving {OUT} on http://127.0.0.1:{port}  (ctrl-c to stop)")
+        try:
+            httpd.serve_forever()
+        except KeyboardInterrupt:
+            print()
 
 
 def main() -> int:
-    global CSS_HASH, JS_HASH
-    ap = argparse.ArgumentParser()
-    ap.add_argument("--serve", action="store_true", help="serve site/ after building")
-    ap.add_argument("--port", type=int, default=8123)
-    args = ap.parse_args()
-
-    copy_static()
-    css = OUT / "assets" / "site.css"
-    CSS_HASH = fingerprint(css) if css.exists() else "dev"
-    js = OUT / "assets" / "site.js"
-    JS_HASH = fingerprint(js) if js.exists() else "dev"
-
-    build_home()
-    build_projects()
-    build_writing()
-    build_cheatsheets()
-    build_posts()
-    build_tags()
-    build_about()
-    build_others()
-    build_contact()
-    build_404()
-    build_redirects()
-    build_feed()
-    build_sitemap()
-    build_static_files()
-
-    pages = len(list(OUT.rglob("*.html")))
-    size = sum(f.stat().st_size for f in OUT.rglob("*") if f.is_file())
+    pages = build_all()
     problems = check_links()
-
-    print(
-        f"built {pages} pages · {len(PUBLISHED)} posts · {len(SHEETS)} cheatsheets · "
-        f"{len(WORK)} projects · "
-        f"{len(ALL_TAGS)} tags · {size / 1024:.0f} KB"
-    )
+    files = sorted(p.relative_to(OUT).as_posix() for p in OUT.rglob("*") if p.is_file())
+    print(f"built {len(pages)} pages, {len(files)} files into {OUT}")
     if problems:
-        print(f"\n{len(problems)} broken internal link(s):", file=sys.stderr)
+        print(f"{len(problems)} link problems:")
         for p in problems:
-            print("  " + p, file=sys.stderr)
+            print("  ", p)
         return 1
-    print("internal links ok")
-
-    if args.serve:
-        import http.server
-        import socketserver
-
-        handler = partial(
-            http.server.SimpleHTTPRequestHandler, directory=str(OUT)
-        )
-        with socketserver.TCPServer(("127.0.0.1", args.port), handler) as httpd:
-            print(f"serving http://127.0.0.1:{args.port}/")
-            try:
-                httpd.serve_forever()
-            except KeyboardInterrupt:
-                pass
+    print("links: every internal href and anchor resolves")
+    if "--serve" in sys.argv:
+        serve()
     return 0
 
 

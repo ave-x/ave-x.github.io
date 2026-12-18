@@ -1,0 +1,116 @@
+{
+ "kicker": "Purple team · security engineering",
+ "name": [
+  "Abdelrahman",
+  "Khaled"
+ ],
+ "lede": "Security engineer working across offensive testing and detection engineering. I assess web, API, identity and AI systems — then produce the telemetry, remediation and retest that make each finding durable.",
+ "clockCity": "Africa/Cairo",
+ "where": "Cairo · Egypt",
+ "record": {
+  "head": [
+   "Record",
+   "2024 — 26"
+  ],
+  "rows": [
+   {
+    "k": "Focus",
+    "v": "Detection engineering, application security"
+   },
+   {
+    "k": "Surface",
+    "v": "Web, API, Active Directory, Android, LLM"
+   },
+   {
+    "k": "Certifications",
+    "v": "CRTP, eMAPT — in progress"
+   },
+   {
+    "k": "Platforms",
+    "v": "HackerOne · Bugcrowd · Intigriti"
+   },
+   {
+    "k": "Based in",
+    "v": "Egypt"
+   }
+  ],
+  "status": "Open to roles"
+ },
+ "colophon": {
+  "kicker": "Open to work",
+  "line": "Purple team, detection engineering, or application security. If what you build needs both sides of the table, say hello.",
+  "mail": {
+   "href": "mailto:abdelrahmanomar753@gmail.com",
+   "label": "abdelrahmanomar753@gmail.com"
+  },
+  "cols": [
+   {
+    "head": "Index",
+    "links": [
+     {
+      "href": "/research/",
+      "label": "Research"
+     },
+     {
+      "href": "/analysis/",
+      "label": "Analysis"
+     },
+     {
+      "href": "/ctf-writeups/",
+      "label": "CTF Writeups"
+     },
+     {
+      "href": "/tags/",
+      "label": "Tags"
+     },
+     {
+      "href": "/others/",
+      "label": "Other"
+     },
+     {
+      "href": "/about/",
+      "label": "About"
+     },
+     {
+      "href": "/contact/",
+      "label": "Contact"
+     }
+    ]
+   },
+   {
+    "head": "Elsewhere",
+    "links": [
+     {
+      "href": "https://github.com/ave-x",
+      "label": "GitHub"
+     },
+     {
+      "href": "https://www.linkedin.com/in/abdelrahmankhaled-738821316",
+      "label": "LinkedIn"
+     },
+     {
+      "href": "https://profile.hackthebox.com/profile/019edb3d-0029-736e-ba37-a3f1bbe81604",
+      "label": "Hack The Box"
+     }
+    ]
+   },
+   {
+    "head": "Signals",
+    "links": [
+     {
+      "href": "https://hackerone.com/glex",
+      "label": "HackerOne"
+     },
+     {
+      "href": "https://bugcrowd.com/h/glex",
+      "label": "Bugcrowd"
+     },
+     {
+      "href": "mailto:abdelrahmanomar753@gmail.com",
+      "label": "Email"
+     }
+    ]
+   }
+  ]
+ }
+}

@@ -1,13 +1,3 @@
-# build output
 site/
-
-# local preview captures
-shots/
-
-# python
 __pycache__/
 *.pyc
-
-# os noise
-.DS_Store
-Thumbs.db

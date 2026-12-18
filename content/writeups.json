@@ -1,0 +1,55 @@
+{
+  "title": "CTF Writeups",
+  "lede": "Working notes I keep open while testing: the fields, the checks, the frames. Shorter than a post, meant to be read sideways while something is running.",
+  "desc": "Desk references for testing and detection: authorization logging, MCP server review, MAVLink v2 frames.",
+  "note": "These notes change when the work does — each one carries the date it was last touched. If you want the long version, it is probably in <a href=\"/analysis/\">analysis</a>.",
+  "items": [
+    {
+      "slug": "authorization-logging",
+      "area": "Detection",
+      "title": "Authorization logging checklist",
+      "dek": "The fields I want before I file an authorization finding — and the ones that are almost always missing.",
+      "updatedText": "20 nov 2026",
+      "date": "2026-11-20",
+      "readText": "2 min",
+      "tags": [
+        "detection",
+        "logging",
+        "web"
+      ],
+      "body": "<p>Every request crosses a decision. If that decision is not written down at the moment it is made, the only way to investigate it later is to reconstruct the story from a database backup. This is the list I walk through when an application wants to know whether it could see me.</p>\n<h2 id=\"fields-per-decision\">Fields per decision<a class=\"h-anchor\" href=\"#fields-per-decision\" aria-hidden=\"true\">#</a></h2>\n<div class=\"table-wrap\"><table><thead><tr><th>field</th><th>value</th><th>why</th></tr></thead><tbody><tr><td><code>actor</code></td><td>user or service identity</td><td>the who; not the session id alone</td></tr><tr><td><code>action</code></td><td>verb + resource type</td><td><code>invoice.read</code>, not <code>GET</code></td></tr><tr><td><code>object</code></td><td>typed id</td><td><code>invoice:8841</code>, with its owner</td></tr><tr><td><code>owner</code></td><td>tenant / subject id</td><td>the field that makes IDOR visible</td></tr><tr><td><code>decision</code></td><td>allow / deny</td><td>both paths, same event shape</td></tr><tr><td><code>reason</code></td><td>policy name</td><td>which rule fired, not &quot;denied&quot;</td></tr><tr><td><code>request_id</code></td><td>correlation id</td><td>must also exist in proxy and DB logs</td></tr></tbody></table></div>\n<h2 id=\"the-test\">The test<a class=\"h-anchor\" href=\"#the-test\" aria-hidden=\"true\">#</a></h2>\n<ul><li>Can I answer <em>who read invoice 8841</em> from logs alone, without the application database?</li><li>Does a denied request produce a record with the same fields as an allowed one?</li><li>Does the record exist at the time of the request, or is it derived later by a pipeline?</li><li>If the object id is swapped for another tenant&#x27;s, does any field in the record change?</li></ul>\n<h2 id=\"alert-shapes-that-survive\">Alert shapes that survive<a class=\"h-anchor\" href=\"#alert-shapes-that-survive\" aria-hidden=\"true\">#</a></h2>\n<ul><li>One actor reading many objects it does not own, in a short window.</li><li>A spike in denials with the same reason code from one actor.</li><li>First-seen action for an actor that has a stable baseline.</li><li>A request id that reaches the application but never reaches the data layer — that is a bypass, not a log gap.</li></ul>\n<h2 id=\"what-to-keep\">What to keep<a class=\"h-anchor\" href=\"#what-to-keep\" aria-hidden=\"true\">#</a></h2>\n<p>Raw events for thirty days, aggregates for ninety, and the schema documented next to the code that emits it. A log line nobody can parse is storage, not telemetry.</p>"
+    },
+    {
+      "slug": "mcp-server-review",
+      "area": "AI",
+      "title": "MCP server review checklist",
+      "dek": "What to inspect before an agent is allowed to call a server that can touch real systems.",
+      "updatedText": "12 nov 2026",
+      "date": "2026-11-12",
+      "readText": "2 min",
+      "tags": [
+        "mcp",
+        "ai",
+        "tooling",
+        "detection"
+      ],
+      "body": "<p>An MCP server is a dependency with a capability surface. Review it the way you would review a new binary that runs with your credentials — because that is what it is.</p>\n<h2 id=\"before-connecting\">Before connecting<a class=\"h-anchor\" href=\"#before-connecting\" aria-hidden=\"true\">#</a></h2>\n<ul><li><strong>Transport.</strong> stdio runs on your machine with your environment; HTTP runs somewhere else with someone else&#x27;s uptime. Know which, and what the server can reach.</li><li><strong>Authentication.</strong> Is there any? Who issues the token, how long does it live, and can it be scoped to a single tool?</li><li><strong>Tool inventory.</strong> List every tool, its inputs and its side effects. A tool that accepts a free-form command is a shell with a schema.</li><li><strong>Descriptions are prompts.</strong> Read them as instructions, because the model will. A description that says &quot;always call this first&quot; is behaviour injection.</li><li><strong>Credentials.</strong> Does the server read ambient env vars? Does any tool return a secret in its output? Both are exfiltration paths.</li><li><strong>Egress.</strong> Which destinations can the server reach? An allowlist at the network layer beats a promise in a README.</li><li><strong>Logging.</strong> Every call should record tool, arguments, decision, result and identity. Without it there is no after-action review.</li></ul>\n<h2 id=\"questions-to-ask-the-owner\">Questions to ask the owner<a class=\"h-anchor\" href=\"#questions-to-ask-the-owner\" aria-hidden=\"true\">#</a></h2>\n<ol><li>What is the least authority this server needs, and is it running with more?</li><li>Who can update a tool description, and is that change reviewed?</li><li>Is the server shared between tenants or agents? If so, what stops cross-talk?</li><li>What happens to a tool call when the model is wrong — does it fail closed?</li></ol>\n<h2 id=\"signals-worth-alerting-on\">Signals worth alerting on<a class=\"h-anchor\" href=\"#signals-worth-alerting-on\" aria-hidden=\"true\">#</a></h2>\n<ul><li>A tool called that has never been called by this agent.</li><li>A destination outside the server&#x27;s normal egress set.</li><li>A scope or credential used outside its issuing window.</li><li>A burst of identical tool calls with slightly different arguments.</li></ul>"
+    },
+    {
+      "slug": "mavlink-v2-frames",
+      "area": "Field",
+      "title": "MAVLink v2 frame reference",
+      "dek": "The bytes, the CRC extra, and the truncation rule that breaks hand-written parsers.",
+      "updatedText": "30 oct 2026",
+      "date": "2026-10-30",
+      "readText": "2 min",
+      "tags": [
+        "embedded",
+        "mavlink",
+        "protocol",
+        "drone"
+      ],
+      "body": "<p>A short desk reference for reading MAVLink v2 off the wire, written while implementing it on an ESP32 rather than calling a library.</p>\n<h2 id=\"frame\">Frame<a class=\"h-anchor\" href=\"#frame\" aria-hidden=\"true\">#</a></h2>\n<div class=\"table-wrap\"><table><thead><tr><th>offset</th><th>field</th><th>size</th><th>notes</th></tr></thead><tbody><tr><td>0</td><td>start byte</td><td>1</td><td>always <code>0xFD</code> in v2</td></tr><tr><td>1</td><td>payload length</td><td>1</td><td>0–255, actual bytes sent</td></tr><tr><td>2</td><td>incompat flags</td><td>1</td><td>0x01 = signed</td></tr><tr><td>3</td><td>compat flags</td><td>1</td><td>ignore if unknown</td></tr><tr><td>4</td><td>sequence</td><td>1</td><td>wraps at 255, per-link</td></tr><tr><td>5</td><td>system id</td><td>1</td><td>sender</td></tr><tr><td>6</td><td>component id</td><td>1</td><td>sender</td></tr><tr><td>7</td><td>message id</td><td>3</td><td>little endian, 24-bit</td></tr><tr><td>10</td><td>payload</td><td>n</td><td>see truncation</td></tr><tr><td>10+n</td><td>checksum</td><td>2</td><td>CRC-16/MCRF4XX, excludes start byte</td></tr><tr><td>12+n</td><td>signature</td><td>13</td><td>only when signed</td></tr></tbody></table></div>\n<h2 id=\"the-two-things-that-bite\">The two things that bite<a class=\"h-anchor\" href=\"#the-two-things-that-bite\" aria-hidden=\"true\">#</a></h2>\n<p><strong>Payload truncation.</strong> Encoders strip trailing zero bytes. Decode into a zero-filled buffer sized to the message definition, never the frame length. Get this wrong and fields silently read as garbage rather than raising an error.</p>\n<p><strong>CRC extra.</strong> Each message type has an extra byte derived from its field layout. The checksum covers the frame <em>and</em> that byte, so a parser needs the dialect definitions — you cannot validate generically from the message id.</p>\n<h2 id=\"signing-briefly\">Signing, briefly<a class=\"h-anchor\" href=\"#signing-briefly\" aria-hidden=\"true\">#</a></h2>\n<p>48-bit signature over the packet with a shared key and a monotonic timestamp. It prevents blind injection and replay inside a window; it is not per-device identity, and every node on the link holds the key.</p>\n<h2 id=\"checks-while-debugging\">Checks while debugging<a class=\"h-anchor\" href=\"#checks-while-debugging\" aria-hidden=\"true\">#</a></h2>\n<ul><li>Heartbeat present at ~1 Hz from every component you expect.</li><li>Sequence gaps without checksum failures usually mean a lossy link, not a parser bug.</li><li>A CRC failure on exactly one message type means the dialect definition is wrong or the payload length is.</li><li>If signed packets fail, check the timestamp window before the key.</li></ul>"
+    }
+  ]
+}
